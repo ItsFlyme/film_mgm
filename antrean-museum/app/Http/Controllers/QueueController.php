@@ -39,6 +39,7 @@ class QueueController extends Controller
 
     public function adsData(): JsonResponse
     {
+        $adsDisk = config('filesystems.ads_disk', 'public');
         $ads = MuseumAd::where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -47,7 +48,7 @@ class QueueController extends Controller
                 'id' => $ad->id,
                 'title' => $ad->title,
                 'description' => $ad->description,
-                'image_url' => asset('storage/'.$ad->image_path),
+                'image_url' => Storage::disk($adsDisk)->url($ad->image_path),
                 'duration_seconds' => $ad->duration_seconds,
             ]);
 
@@ -88,7 +89,8 @@ class QueueController extends Controller
             'sort_order' => 'nullable|integer|min:0|max:10000',
         ]);
 
-        $imagePath = $request->file('image')->storePublicly('museum-ads', 'public');
+        $adsDisk = config('filesystems.ads_disk', 'public');
+        $imagePath = $request->file('image')->storePublicly('museum-ads', $adsDisk);
         if ($imagePath === false) {
             throw new RuntimeException('Gambar iklan gagal disimpan.');
         }
@@ -105,7 +107,7 @@ class QueueController extends Controller
                 'is_active' => $request->boolean('is_active'),
             ]);
         } catch (Throwable $exception) {
-            if (! Storage::disk('public')->delete($imagePath)) {
+            if (! Storage::disk($adsDisk)->delete($imagePath)) {
                 throw new RuntimeException('Iklan gagal dibuat dan file gambarnya tidak dapat dibersihkan.', 0, $exception);
             }
 
@@ -130,7 +132,7 @@ class QueueController extends Controller
         $imagePath = $ad->image_path;
         $ad->delete();
 
-        if (! Storage::disk('public')->delete($imagePath)) {
+        if (! Storage::disk(config('filesystems.ads_disk', 'public'))->delete($imagePath)) {
             throw new RuntimeException('Iklan terhapus, tetapi file gambarnya gagal dihapus.');
         }
 

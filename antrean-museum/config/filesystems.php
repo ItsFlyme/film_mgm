@@ -14,6 +14,7 @@ return [
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
+    'ads_disk' => env('QUEUE_ADS_DISK', 'public'),
 
     /*
     |--------------------------------------------------------------------------

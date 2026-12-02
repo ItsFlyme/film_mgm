@@ -1,0 +1,59 @@
+# Deploying to Vercel
+
+This Laravel app uses Vercel's Container Runtime, which is currently in Beta. It is not deployed as a native PHP Function.
+
+## Vercel project
+
+1. Import this repository into Vercel.
+2. Set **Root Directory** to `antrean-museum`.
+3. Use the Container preset and `Dockerfile.vercel` as the container entrypoint if Vercel does not detect it automatically.
+4. Add the environment variables below in Vercel before deploying.
+
+## Required environment variables
+
+Set these in Vercel Project Settings. Keep credentials out of Git:
+
+```text
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://your-domain
+APP_KEY=base64:...                       # Generate with: php artisan key:generate --show
+DB_CONNECTION=mysql
+DB_HOST=...
+DB_PORT=3306
+DB_DATABASE=...
+DB_USERNAME=...
+DB_PASSWORD=...
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+SESSION_SECURE_COOKIE=true
+QUEUE_ADS_DISK=s3
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+AWS_DEFAULT_REGION=...
+AWS_BUCKET=...
+AWS_ENDPOINT=...
+AWS_URL=...
+AWS_USE_PATH_STYLE_ENDPOINT=true
+```
+
+Use a hosted MySQL database and an S3-compatible object-storage bucket. The bucket must allow public reads for the carousel images; `AWS_URL` should be the public base URL for that bucket. The app's queue-ad image uploads use `QUEUE_ADS_DISK`, which defaults to the local `public` disk for development.
+
+The container sends Laravel logs to stderr and points Laravel's writable storage directory to `/tmp`. Vercel's temporary filesystem is not persistent, so do not switch sessions, cache, or uploads to local-file storage in production.
+
+## Database initialization
+
+From a trusted terminal configured with the production database credentials, run once after creating the database:
+
+```sh
+php artisan migrate --force
+php artisan db:seed --force
+```
+
+The seeder creates the default operator accounts. Change both passwords immediately after the first login, before sharing the public URL.
+
+## References
+
+- [Vercel Container Runtime](https://vercel.com/docs/functions/runtimes/container)
+- [Vercel Function filesystem](https://vercel.com/docs/functions/runtimes#file-system-support)

@@ -40,6 +40,22 @@ class MuseumAdTest extends TestCase
         Storage::disk('public')->assertExists($ad->image_path);
     }
 
+    public function test_ad_uploads_use_the_configured_storage_disk(): void
+    {
+        Storage::fake('s3');
+        config(['filesystems.ads_disk' => 's3']);
+
+        $this->post(route('queue.ads.store'), [
+            'title' => 'Pameran Sejarah',
+            'image' => UploadedFile::fake()->image('pameran.jpeg'),
+            'duration_seconds' => 12,
+        ])->assertRedirect(route('queue.admin').'#carousel-management');
+
+        $ad = MuseumAd::firstOrFail();
+        Storage::disk('s3')->assertExists($ad->image_path);
+        Storage::disk('public')->assertMissing($ad->image_path);
+    }
+
     public function test_monitor_ads_feed_returns_only_active_ads_in_display_order(): void
     {
         MuseumAd::create([
