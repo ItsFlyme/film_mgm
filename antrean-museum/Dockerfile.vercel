@@ -18,7 +18,7 @@ RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoload
 FROM php:8.3-apache-bookworm
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libicu-dev libonig-dev libzip-dev \
+    && apt-get install -y --no-install-recommends ca-certificates libicu-dev libonig-dev libzip-dev \
     && docker-php-ext-install intl mbstring opcache pdo_mysql zip \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
@@ -35,6 +35,11 @@ COPY --from=assets /app/public/build ./public/build
 ENV LARAVEL_STORAGE_PATH=/tmp/storage
 ENV VIEW_COMPILED_PATH=/tmp/storage/framework/views
 ENV LOG_CHANNEL=stderr
+ENV DB_CONNECTION=mysql
+ENV DB_PORT=4000
+ENV SESSION_DRIVER=database
+ENV MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
+ENV MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true
 
 RUN chmod +x /usr/local/bin/container-entrypoint \
     && chown -R www-data:www-data /var/www/html/bootstrap/cache

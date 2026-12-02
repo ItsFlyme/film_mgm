@@ -19,10 +19,10 @@ APP_DEBUG=false
 APP_URL=https://your-domain
 APP_KEY=base64:...                       # Generate with: php artisan key:generate --show
 DB_CONNECTION=mysql
-DB_HOST=...
-DB_PORT=3306
-DB_DATABASE=...
-DB_USERNAME=...
+DB_HOST=gateway01.ap-northeast-1.prod.aws.tidbcloud.com
+DB_PORT=4000
+DB_DATABASE=test
+DB_USERNAME=35jgAbWv5fBdz6B.root
 DB_PASSWORD=...
 SESSION_DRIVER=database
 CACHE_STORE=database
@@ -39,6 +39,10 @@ AWS_USE_PATH_STYLE_ENDPOINT=true
 ```
 
 Use a hosted MySQL database and an S3-compatible object-storage bucket. The bucket must allow public reads for the carousel images; `AWS_URL` should be the public base URL for that bucket. The app's queue-ad image uploads use `QUEUE_ADS_DISK`, which defaults to the local `public` disk for development.
+
+The deployment image defaults to the TiDB MySQL port and database-session driver. Set `DB_CONNECTION=mysql` explicitly in Vercel and remove any `DB_CONNECTION=sqlite` value; also set the TiDB host, database, username, and password above. `DB_PASSWORD` must be stored as a Vercel secret.
+
+TiDB Cloud Starter and Essential require TLS. The image installs the Debian CA bundle and configures PDO MySQL to use it at `/etc/ssl/certs/ca-certificates.crt` with server-certificate verification enabled. Do not disable certificate verification.
 
 The container creates Laravel's writable storage directories at startup under `/tmp/storage`, including the compiled-view directory, and sends logs to stderr. Vercel's temporary filesystem is not persistent, so do not switch sessions, cache, or uploads to local-file storage in production. Set `APP_KEY` in Vercel; Laravel intentionally does not use a built-in fallback key.
 
