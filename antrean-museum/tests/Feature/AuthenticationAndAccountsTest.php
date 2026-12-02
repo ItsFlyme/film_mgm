@@ -105,6 +105,20 @@ class AuthenticationAndAccountsTest extends TestCase
         $this->get(route('queue.accounts.index'))->assertForbidden();
     }
 
+    public function test_forwarded_https_is_used_for_dashboard_assets_and_form_actions(): void
+    {
+        $this->withoutVite()
+            ->actingAs(User::factory()->create(['username' => 'operator', 'role' => 'admin']))
+            ->withServerVariables([
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+            ])
+            ->get('/antrean/admin')
+            ->assertOk()
+            ->assertSee('href="https://localhost:8000/css/queue-theme.css"', false)
+            ->assertSee('src="https://localhost:8000/images/mgm-logo-light.png"', false)
+            ->assertSee('action="https://localhost:8000/logout"', false);
+    }
+
     public function test_authenticated_staff_can_update_their_own_profile(): void
     {
         $staff = User::factory()->create([

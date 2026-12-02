@@ -16,7 +16,7 @@ Set these in Vercel Project Settings. Keep credentials out of Git:
 ```text
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://your-domain
+APP_URL=https://film-mgm.vercel.app
 APP_KEY=base64:...                       # Generate with: php artisan key:generate --show
 DB_CONNECTION=mysql
 DB_HOST=gateway01.ap-northeast-1.prod.aws.tidbcloud.com
@@ -42,9 +42,11 @@ Use a hosted MySQL database and an S3-compatible object-storage bucket. The buck
 
 The deployment image defaults to the TiDB MySQL port and database-session driver. Set `DB_CONNECTION=mysql` explicitly in Vercel and remove any `DB_CONNECTION=sqlite` value; also set the TiDB host, database, username, and password above. `DB_PASSWORD` must be stored as a Vercel secret.
 
+Set `APP_URL` to the canonical HTTPS URL. Leave `ASSET_URL` unset for same-origin assets; if you use a separate asset host, it must also use HTTPS. The app trusts only the forwarded protocol header from the Vercel proxy so Laravel-generated assets, forms, and route URLs use HTTPS.
+
 TiDB Cloud Starter and Essential require TLS. The image installs the Debian CA bundle and configures PDO MySQL to use it at `/etc/ssl/certs/ca-certificates.crt` with server-certificate verification enabled. Do not disable certificate verification.
 
-The container creates Laravel's writable storage directories at startup under `/tmp/storage`, including the compiled-view directory, and sends logs to stderr. Vercel's temporary filesystem is not persistent, so do not switch sessions, cache, or uploads to local-file storage in production. Set `APP_KEY` in Vercel; Laravel intentionally does not use a built-in fallback key.
+The container builds the Vite/Tailwind assets with Node and copies the generated `public/build` directory, including its manifest, into the PHP image. It also creates Laravel's writable storage directories at startup under `/tmp/storage`, including the compiled-view directory, and sends logs to stderr. Vercel's temporary filesystem is not persistent, so do not switch sessions, cache, or uploads to local-file storage in production. Set `APP_KEY` in Vercel; Laravel intentionally does not use a built-in fallback key.
 
 ## Database initialization
 
