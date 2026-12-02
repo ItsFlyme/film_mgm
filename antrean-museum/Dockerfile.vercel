@@ -26,20 +26,20 @@ RUN apt-get update \
 WORKDIR /var/www/html
 
 COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+COPY docker/container-entrypoint.sh /usr/local/bin/container-entrypoint
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=vendor /app/bootstrap/cache ./bootstrap/cache
 COPY --from=assets /app/public/build ./public/build
 
-ENV LARAVEL_STORAGE_PATH=/tmp/laravel-storage
+ENV LARAVEL_STORAGE_PATH=/tmp/storage
+ENV VIEW_COMPILED_PATH=/tmp/storage/framework/views
 ENV LOG_CHANNEL=stderr
 
-RUN mkdir -p /tmp/laravel-storage/framework/cache/data \
-    /tmp/laravel-storage/framework/sessions \
-    /tmp/laravel-storage/framework/views \
-    /tmp/laravel-storage/logs \
-    && chown -R www-data:www-data /tmp/laravel-storage /var/www/html/bootstrap/cache
+RUN chmod +x /usr/local/bin/container-entrypoint \
+    && chown -R www-data:www-data /var/www/html/bootstrap/cache
 
 EXPOSE 80
 
+ENTRYPOINT ["/usr/local/bin/container-entrypoint"]
 CMD ["apache2-foreground"]

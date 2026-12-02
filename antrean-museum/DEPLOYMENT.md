@@ -40,7 +40,7 @@ AWS_USE_PATH_STYLE_ENDPOINT=true
 
 Use a hosted MySQL database and an S3-compatible object-storage bucket. The bucket must allow public reads for the carousel images; `AWS_URL` should be the public base URL for that bucket. The app's queue-ad image uploads use `QUEUE_ADS_DISK`, which defaults to the local `public` disk for development.
 
-The container sends Laravel logs to stderr and points Laravel's writable storage directory to `/tmp`. Vercel's temporary filesystem is not persistent, so do not switch sessions, cache, or uploads to local-file storage in production.
+The container creates Laravel's writable storage directories at startup under `/tmp/storage`, including the compiled-view directory, and sends logs to stderr. Vercel's temporary filesystem is not persistent, so do not switch sessions, cache, or uploads to local-file storage in production. Set `APP_KEY` in Vercel; Laravel intentionally does not use a built-in fallback key.
 
 ## Database initialization
 
