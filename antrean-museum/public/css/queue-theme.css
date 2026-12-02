@@ -239,6 +239,18 @@ html[data-bs-theme="dark"] .brand-logo-dark {
     font-size: .68rem;
 }
 
+.account-menu-panel > a {
+    margin-top: 5px;
+    color: var(--accent);
+    font-size: .7rem;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.account-menu-panel > a:hover {
+    text-decoration: underline;
+}
+
 .account-menu-panel form {
     margin-top: 6px;
     padding-top: 8px;
@@ -1236,6 +1248,42 @@ html[data-bs-theme="light"] .theme-toggle .icon-sun {
     margin-top: 12px;
 }
 
+.account-settings-panel {
+    display: grid;
+    grid-template-columns: minmax(190px, .7fr) minmax(0, 1.8fr);
+    gap: clamp(20px, 3vw, 42px);
+    padding: clamp(18px, 2vw, 23px);
+}
+
+.account-settings-copy .panel-title {
+    margin-bottom: 8px;
+}
+
+.account-settings-copy p {
+    max-width: 250px;
+    margin: 0;
+    color: var(--muted);
+    font-size: .72rem;
+    line-height: 1.55;
+}
+
+.account-settings-form {
+    min-width: 0;
+}
+
+.account-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+}
+
+.account-security-note {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: .68rem;
+}
+
 #carousel-management .admin-section-head {
     margin-bottom: 24px;
 }
@@ -1566,6 +1614,11 @@ html[data-bs-theme="light"] .theme-toggle .icon-sun {
 
     .account-edit-grid {
         grid-template-columns: 1fr;
+    }
+
+    .account-settings-panel {
+        grid-template-columns: 1fr;
+        gap: 16px;
     }
 
     .admin-ad-item {

@@ -15,7 +15,7 @@ class AuthController extends Controller
     public function create(Request $request): View|RedirectResponse
     {
         if ($request->user()) {
-            return redirect()->route('queue.kiosk');
+            return redirect()->route('queue.admin');
         }
 
         return view('auth.login');
@@ -50,7 +50,7 @@ class AuthController extends Controller
         RateLimiter::clear($key);
         $request->session()->regenerate();
 
-        return redirect()->route('queue.kiosk');
+        return redirect()->route('queue.admin');
     }
 
     public function destroy(Request $request): RedirectResponse

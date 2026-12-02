@@ -6,8 +6,9 @@
         </svg>
     </summary>
     <div class="account-menu-panel">
-        <strong>{{ auth()->user()->username }}</strong>
-        <span>{{ auth()->user()->role === 'super_admin' ? 'Super Admin' : 'Admin' }}</span>
+        <strong>{{ auth()->user()->name }}</strong>
+        <span>{{ auth()->user()->username }} · {{ auth()->user()->role === 'super_admin' ? 'Super Admin' : 'Admin' }}</span>
+        <a href="{{ route('queue.account-settings.edit') }}">Pengaturan akun</a>
         <form action="{{ route('logout') }}" method="POST">
             @csrf
             <button type="submit">Logout</button>

@@ -1,11 +1,12 @@
 <?php
 
+use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\StaffAccountController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [QueueController::class, 'index'])->name('home');
+Route::redirect('/', '/login')->name('home');
 Route::get('/antrean', [QueueController::class, 'index'])->name('queue.index');
 Route::get('/login', [AuthController::class, 'create'])->name('login');
 Route::post('/login', [AuthController::class, 'store'])->name('login.store');
@@ -18,6 +19,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/antrean/store', [QueueController::class, 'store'])->name('queue.store');
 
     Route::get('/antrean/admin', [QueueController::class, 'admin'])->name('queue.admin');
+    Route::get('/antrean/admin/account-settings', [AccountSettingsController::class, 'edit'])->name('queue.account-settings.edit');
+    Route::patch('/antrean/admin/account-settings/profile', [AccountSettingsController::class, 'updateProfile'])->name('queue.account-settings.profile');
+    Route::patch('/antrean/admin/account-settings/password', [AccountSettingsController::class, 'updatePassword'])->name('queue.account-settings.password');
     Route::get('/antrean/admin/data', [QueueController::class, 'getData'])->name('queue.admin.data');
     Route::post('/antrean/admin/ads', [QueueController::class, 'storeAd'])->name('queue.ads.store');
     Route::patch('/antrean/admin/ads/{ad}/toggle', [QueueController::class, 'toggleAd'])->name('queue.ads.toggle');

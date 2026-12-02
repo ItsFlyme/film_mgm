@@ -79,7 +79,7 @@
                     </label>
 
                     <button type="submit" class="flex h-[41px] w-full items-center justify-center gap-1.5 rounded-md bg-[#e3262d] px-4 text-[12px] font-bold text-white transition hover:bg-[#cc1f26] focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
-                        Masuk &amp; Buka Kiosk
+                        Masuk ke Dashboard
                         <span aria-hidden="true">→</span>
                     </button>
                 </form>

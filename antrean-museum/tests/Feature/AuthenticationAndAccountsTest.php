@@ -6,6 +6,7 @@ use App\Models\Queue;
 use App\Models\User;
 use Database\Seeders\UserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -17,6 +18,7 @@ class AuthenticationAndAccountsTest extends TestCase
     {
         $this->withoutVite();
 
+        $this->get('/')->assertRedirect(route('login'));
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('Masuk Sistem Teater')
@@ -35,10 +37,17 @@ class AuthenticationAndAccountsTest extends TestCase
             'username' => 'operator',
             'password' => 'staff-password',
             'remember' => '1',
-        ])->assertRedirect(route('queue.kiosk'));
+        ])->assertRedirect(route('queue.admin'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->remember_token);
+    }
+
+    public function test_authenticated_user_visiting_login_is_redirected_to_admin_dashboard(): void
+    {
+        $this->actingAs(User::factory()->create(['username' => 'operator']))
+            ->get(route('login'))
+            ->assertRedirect(route('queue.admin'));
     }
 
     public function test_invalid_credentials_do_not_authenticate(): void
@@ -94,6 +103,88 @@ class AuthenticationAndAccountsTest extends TestCase
             ->assertDontSee('Manajemen akun');
         $this->getJson(route('queue.admin.data'))->assertOk();
         $this->get(route('queue.accounts.index'))->assertForbidden();
+    }
+
+    public function test_authenticated_staff_can_update_their_own_profile(): void
+    {
+        $staff = User::factory()->create([
+            'name' => 'Admin Lama',
+            'username' => 'operator',
+            'role' => 'admin',
+        ]);
+
+        $this->actingAs($staff)
+            ->get(route('queue.account-settings.edit'))
+            ->assertOk()
+            ->assertSee('Pengaturan Akun')
+            ->assertDontSee('Manajemen akun');
+
+        $this->patch(route('queue.account-settings.profile'), [
+            'name' => 'Admin Teater',
+            'username' => 'admin-teater',
+        ])->assertRedirect(route('queue.account-settings.edit'))
+            ->assertSessionHas('profile_success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $staff->id,
+            'name' => 'Admin Teater',
+            'username' => 'admin-teater',
+            'email' => 'admin-teater@staff.local',
+        ]);
+    }
+
+    public function test_staff_must_use_their_current_password_to_change_password(): void
+    {
+        $staff = User::factory()->create([
+            'username' => 'operator',
+            'password' => 'current-password',
+        ]);
+
+        $this->actingAs($staff)
+            ->from(route('queue.account-settings.edit'))
+            ->patch(route('queue.account-settings.password'), [
+                'current_password' => 'wrong-password',
+                'password' => 'replacement-password',
+                'password_confirmation' => 'replacement-password',
+            ])->assertRedirect(route('queue.account-settings.edit'))
+            ->assertSessionHasErrors('current_password');
+
+        $this->patch(route('queue.account-settings.password'), [
+            'current_password' => 'current-password',
+            'password' => 'replacement-password',
+            'password_confirmation' => 'replacement-password',
+        ])->assertRedirect(route('queue.account-settings.edit'))
+            ->assertSessionHas('password_success');
+
+        $this->assertTrue(Hash::check('replacement-password', $staff->fresh()->password));
+    }
+
+    public function test_password_change_revokes_other_database_sessions_and_remember_tokens(): void
+    {
+        config(['session.driver' => 'database']);
+        $staff = User::factory()->create([
+            'username' => 'operator',
+            'password' => 'current-password',
+            'remember_token' => 'old-remember-token',
+        ]);
+        DB::table('sessions')->insert([
+            'id' => 'stale-session-id',
+            'user_id' => $staff->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'test',
+            'payload' => 'stale-session',
+            'last_activity' => time(),
+        ]);
+
+        $this->actingAs($staff)->patch(route('queue.account-settings.password'), [
+            'current_password' => 'current-password',
+            'password' => 'replacement-password',
+            'password_confirmation' => 'replacement-password',
+        ])->assertRedirect(route('queue.account-settings.edit'));
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'stale-session-id']);
+        $this->assertNotSame('old-remember-token', $staff->fresh()->remember_token);
+        $this->assertAuthenticatedAs($staff);
     }
 
     public function test_super_admin_can_create_update_and_delete_staff_accounts(): void
