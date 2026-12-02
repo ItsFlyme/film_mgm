@@ -14,7 +14,7 @@ return [
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
-    'ads_disk' => env('QUEUE_ADS_DISK', 'public'),
+    'ads_disk' => env('QUEUE_ADS_DISK', env('APP_ENV') === 'production' ? 's3' : 'public'),
 
     /*
     |--------------------------------------------------------------------------

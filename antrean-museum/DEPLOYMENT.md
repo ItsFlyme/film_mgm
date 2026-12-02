@@ -38,7 +38,7 @@ AWS_URL=...
 AWS_USE_PATH_STYLE_ENDPOINT=true
 ```
 
-Use a hosted MySQL database and an S3-compatible object-storage bucket. The bucket must allow public reads for the carousel images; `AWS_URL` should be the public base URL for that bucket. The app's queue-ad image uploads use `QUEUE_ADS_DISK`, which defaults to the local `public` disk for development.
+Use a hosted MySQL database and an S3-compatible object-storage bucket. Set `QUEUE_ADS_DISK=s3`; production defaults to S3 while local development defaults to the `public` disk. The bucket must allow public reads for carousel images, and `AWS_URL` should be the public base URL for that bucket. Files uploaded to Vercel's local `/storage` disk are temporary and are not copied to S3 automatically; re-upload existing ads or copy their objects into the bucket using the same keys.
 
 The deployment image defaults to the TiDB MySQL port and database-session driver. Set `DB_CONNECTION=mysql` explicitly in Vercel and remove any `DB_CONNECTION=sqlite` value; also set the TiDB host, database, username, and password above. `DB_PASSWORD` must be stored as a Vercel secret.
 
@@ -50,7 +50,9 @@ The container builds the Vite/Tailwind assets with Node and copies the generated
 
 ## Database initialization
 
-From a trusted terminal configured with the production database credentials, run once after creating the database:
+TiDB does not support adding `AUTO_INCREMENT` to an existing column with `ALTER TABLE ... MODIFY`. The repair migration recreates only affected numeric-ID tables (`migrations`, `users`, `queues`, `museum_ads`, `jobs`, and `failed_jobs`) from their existing definitions, copies their rows, verifies row counts, then swaps the tables. Take a database backup and pause writes while this one-time table rebuild runs.
+
+From a trusted terminal configured for the TiDB `test` database, run once after deploying the migration:
 
 ```sh
 php artisan migrate --force
