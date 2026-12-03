@@ -39,8 +39,9 @@ class QueueController extends Controller
 
     public function adsData(): JsonResponse
     {
-        $adsDisk = config('filesystems.ads_disk', 'public');
         $ads = MuseumAd::where('is_active', true)
+            ->select(['id', 'title', 'description', 'image_path', 'duration_seconds'])
+            ->selectRaw('image_data IS NOT NULL AS has_database_image')
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
@@ -48,11 +49,27 @@ class QueueController extends Controller
                 'id' => $ad->id,
                 'title' => $ad->title,
                 'description' => $ad->description,
-                'image_url' => Storage::disk($adsDisk)->url($ad->image_path),
+                'image_url' => $ad->imageUrl(),
                 'duration_seconds' => $ad->duration_seconds,
             ]);
 
         return response()->json(['ads' => $ads]);
+    }
+
+    public function adImage(MuseumAd $ad)
+    {
+        abort_if($ad->image_data === null || $ad->image_mime === null, 404);
+
+        $imageData = base64_decode($ad->image_data, true);
+        if ($imageData === false) {
+            throw new RuntimeException('Data gambar iklan di database tidak valid.');
+        }
+
+        return response($imageData, 200, [
+            'Content-Type' => $ad->image_mime,
+            'Cache-Control' => 'public, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function admin()
@@ -69,7 +86,12 @@ class QueueController extends Controller
             ->first();
         $queues = Queue::whereBetween('created_at', [$todayStart, $todayEnd])->oldest()->get();
         $stats = $this->statistics();
-        $ads = MuseumAd::orderBy('sort_order')->orderBy('id')->get();
+        $ads = MuseumAd::query()
+            ->select(['id', 'title', 'description', 'image_path', 'duration_seconds', 'sort_order', 'is_active'])
+            ->selectRaw('image_data IS NOT NULL AS has_database_image')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
 
         return view('queue.admin', compact('currentQueue', 'queues', 'stats', 'ads'));
     }
@@ -90,28 +112,43 @@ class QueueController extends Controller
         ]);
 
         $adsDisk = config('filesystems.ads_disk', 'public');
-        $imagePath = $request->file('image')->storePublicly('museum-ads', $adsDisk);
-        if ($imagePath === false) {
-            throw new RuntimeException('Gambar iklan gagal disimpan.');
-        }
+        $image = $request->file('image');
+        $adAttributes = [
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'duration_seconds' => (int) $validated['duration_seconds'],
+            'sort_order' => isset($validated['sort_order'])
+                ? (int) $validated['sort_order']
+                : ((int) MuseumAd::max('sort_order') + 1),
+            'is_active' => $request->boolean('is_active'),
+        ];
 
-        try {
-            MuseumAd::create([
-                'title' => $validated['title'],
-                'description' => $validated['description'] ?? null,
-                'image_path' => $imagePath,
-                'duration_seconds' => (int) $validated['duration_seconds'],
-                'sort_order' => isset($validated['sort_order'])
-                    ? (int) $validated['sort_order']
-                    : ((int) MuseumAd::max('sort_order') + 1),
-                'is_active' => $request->boolean('is_active'),
-            ]);
-        } catch (Throwable $exception) {
-            if (! Storage::disk($adsDisk)->delete($imagePath)) {
-                throw new RuntimeException('Iklan gagal dibuat dan file gambarnya tidak dapat dibersihkan.', 0, $exception);
+        if ($adsDisk === 's3') {
+            $imagePath = $image->storePublicly('museum-ads', $adsDisk);
+            if ($imagePath === false) {
+                throw new RuntimeException('Gambar iklan gagal disimpan.');
             }
 
-            throw $exception;
+            try {
+                MuseumAd::create($adAttributes + ['image_path' => $imagePath]);
+            } catch (Throwable $exception) {
+                if (! Storage::disk($adsDisk)->delete($imagePath)) {
+                    throw new RuntimeException('Iklan gagal dibuat dan file gambarnya tidak dapat dibersihkan.', 0, $exception);
+                }
+
+                throw $exception;
+            }
+        } else {
+            $imageData = $image->get();
+            if ($imageData === false) {
+                throw new RuntimeException('Gambar iklan gagal dibaca.');
+            }
+
+            MuseumAd::create($adAttributes + [
+                'image_path' => 'database',
+                'image_data' => base64_encode($imageData),
+                'image_mime' => $image->getMimeType(),
+            ]);
         }
 
         return redirect()->to(route('queue.admin').'#carousel-management')
@@ -130,9 +167,10 @@ class QueueController extends Controller
     public function destroyAd(MuseumAd $ad)
     {
         $imagePath = $ad->image_path;
+        $imageIsStoredInDatabase = $ad->image_data !== null;
         $ad->delete();
 
-        if (! Storage::disk(config('filesystems.ads_disk', 'public'))->delete($imagePath)) {
+        if (! $imageIsStoredInDatabase && ! Storage::disk(config('filesystems.ads_disk', 'public'))->delete($imagePath)) {
             throw new RuntimeException('Iklan terhapus, tetapi file gambarnya gagal dihapus.');
         }
 

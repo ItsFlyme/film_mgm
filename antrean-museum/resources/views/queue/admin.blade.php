@@ -196,7 +196,7 @@
                 </div>
                 @forelse($ads as $ad)
                 <article class="admin-ad-item">
-                    <img src="{{ asset('storage/'.$ad->image_path) }}" alt="{{ $ad->title }}">
+                    <img src="{{ $ad->imageUrl() }}" alt="{{ $ad->title }}">
                     <div class="admin-ad-copy">
                         <strong>{{ $ad->title }}</strong>
                         <span>{{ $ad->description ?: 'Tanpa keterangan' }}</span>

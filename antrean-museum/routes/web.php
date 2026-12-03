@@ -12,6 +12,7 @@ Route::get('/login', [AuthController::class, 'create'])->name('login');
 Route::post('/login', [AuthController::class, 'store'])->name('login.store');
 Route::get('/antrean/data', [QueueController::class, 'monitorData'])->name('queue.data');
 Route::get('/antrean/ads', [QueueController::class, 'adsData'])->name('queue.ads.data');
+Route::get('/antrean/ads/{ad}/image', [QueueController::class, 'adImage'])->name('queue.ads.image');
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');

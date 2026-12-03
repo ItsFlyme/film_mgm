@@ -28,17 +28,10 @@ SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 SESSION_SECURE_COOKIE=true
-QUEUE_ADS_DISK=s3
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_DEFAULT_REGION=...
-AWS_BUCKET=...
-AWS_ENDPOINT=...
-AWS_URL=...
-AWS_USE_PATH_STYLE_ENDPOINT=true
+QUEUE_ADS_DISK=public
 ```
 
-Use a hosted MySQL database and an S3-compatible object-storage bucket. Set `QUEUE_ADS_DISK=s3`; production defaults to S3 while local development defaults to the `public` disk. The bucket must allow public reads for carousel images, and `AWS_URL` should be the public base URL for that bucket. Files uploaded to Vercel's local `/storage` disk are temporary and are not copied to S3 automatically; re-upload existing ads or copy their objects into the bucket using the same keys.
+When `QUEUE_ADS_DISK=s3`, ad images are stored in an S3-compatible bucket; configure `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, and the appropriate `AWS_ENDPOINT`, `AWS_URL`, and `AWS_USE_PATH_STYLE_ENDPOINT` values in that case. Otherwise, new ad images up to 2 MB are base64-encoded into TiDB's `museum_ads.image_data` LONGTEXT column and served by the application, so Vercel's temporary local filesystem is not used. The default disk is `public`, which selects this database fallback for new uploads. Existing ads that only reference a local file are not migrated automatically; re-upload them or copy the existing objects to S3.
 
 The deployment image defaults to the TiDB MySQL port and database-session driver. Set `DB_CONNECTION=mysql` explicitly in Vercel and remove any `DB_CONNECTION=sqlite` value; also set the TiDB host, database, username, and password above. `DB_PASSWORD` must be stored as a Vercel secret.
 
@@ -58,6 +51,8 @@ From a trusted terminal configured for the TiDB `test` database, run once after 
 php artisan migrate --force
 php artisan db:seed --force
 ```
+
+The database-backed ad-image storage requires the migration that adds nullable `image_data` and `image_mime` columns to `museum_ads`. It is applied by the same `php artisan migrate --force` command.
 
 The seeder creates the default operator accounts. Change both passwords immediately after the first login, before sharing the public URL.
 

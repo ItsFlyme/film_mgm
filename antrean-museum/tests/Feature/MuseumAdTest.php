@@ -37,7 +37,16 @@ class MuseumAdTest extends TestCase
         $this->assertSame('Pameran Sejarah', $ad->title);
         $this->assertSame(12, $ad->duration_seconds);
         $this->assertTrue($ad->is_active);
-        Storage::disk('public')->assertExists($ad->image_path);
+        $this->assertSame('database', $ad->image_path);
+        $this->assertNotEmpty($ad->image_data);
+        $this->assertSame('image/jpeg', $ad->image_mime);
+        Storage::disk('public')->assertMissing($ad->image_path);
+
+        $this->get(route('queue.ads.image', $ad))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertContent(base64_decode($ad->image_data, true));
     }
 
     public function test_ad_uploads_use_the_configured_storage_disk(): void
@@ -54,6 +63,18 @@ class MuseumAdTest extends TestCase
         $ad = MuseumAd::firstOrFail();
         Storage::disk('s3')->assertExists($ad->image_path);
         Storage::disk('public')->assertMissing($ad->image_path);
+        $this->assertNull($ad->image_data);
+    }
+
+    public function test_database_backed_ad_upload_rejects_images_over_two_megabytes(): void
+    {
+        $this->post(route('queue.ads.store'), [
+            'title' => 'Gambar terlalu besar',
+            'image' => UploadedFile::fake()->image('oversized.jpg')->size(2049),
+            'duration_seconds' => 12,
+        ])->assertSessionHasErrors('image');
+
+        $this->assertDatabaseCount('museum_ads', 0);
     }
 
     public function test_monitor_ads_feed_returns_only_active_ads_in_display_order(): void
@@ -81,7 +102,8 @@ class MuseumAdTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'ads')
             ->assertJsonPath('ads.0.title', 'Pertama')
-            ->assertJsonPath('ads.1.title', 'Kedua');
+            ->assertJsonPath('ads.1.title', 'Kedua')
+            ->assertJsonPath('ads.0.image_url', Storage::disk('public')->url('museum-ads/first.jpg'));
     }
 
     public function test_admin_can_toggle_an_ad_and_delete_its_image(): void
