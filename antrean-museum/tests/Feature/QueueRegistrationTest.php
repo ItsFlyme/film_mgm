@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exports\QueueHistoryWorkbook;
+use App\Models\MuseumAd;
 use App\Models\Queue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -134,6 +135,22 @@ class QueueRegistrationTest extends TestCase
             ->assertDownload('riwayat-antrean-'.Carbon::now('Asia/Jakarta')->format('Y-m-d').'.xlsx');
     }
 
+    public function test_history_page_does_not_load_database_image_blobs(): void
+    {
+        MuseumAd::create([
+            'title' => 'Iklan dengan gambar database',
+            'image_path' => 'database',
+            'image_data' => base64_encode('image bytes'),
+            'image_mime' => 'image/jpeg',
+        ]);
+
+        $response = $this->get(route('queue.history'))->assertOk();
+        $loadedAd = $response->viewData('ads')->first();
+
+        $this->assertArrayNotHasKey('image_data', $loadedAd->getAttributes());
+        $this->assertSame(route('queue.ads.image', $loadedAd), $loadedAd->imageUrl());
+    }
+
     public function test_export_workbook_is_a_valid_xlsx_archive(): void
     {
         Queue::create([
@@ -148,6 +165,7 @@ class QueueRegistrationTest extends TestCase
 
         try {
             $this->assertTrue($archive->open($path) === true);
+            $this->assertSame(sys_get_temp_dir(), dirname($path));
             $worksheet = $archive->getFromName('xl/worksheets/sheet1.xml');
             $this->assertNotFalse($worksheet);
             $this->assertNotFalse(simplexml_load_string($worksheet));

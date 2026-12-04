@@ -36,7 +36,7 @@
         </div>
 
         <div class="header-meta">
-            <span class="header-date">Pendaftaran mandiri</span>
+            <span class="header-date">Pendaftaran Antrean Film</span>
             <time class="header-date">{{ now()->timezone('Asia/Jakarta')->locale('id')->translatedFormat('l, d F Y') }}</time>
         </div>
     </header>

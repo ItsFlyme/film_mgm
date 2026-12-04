@@ -10,7 +10,7 @@ final class QueueHistoryWorkbook
 {
     public static function create(Collection $queues): string
     {
-        $path = tempnam(storage_path('app'), 'queue-history-');
+        $path = tempnam(sys_get_temp_dir(), 'queue-history-');
 
         if ($path === false) {
             throw new RuntimeException('Tidak dapat membuat file ekspor sementara.');

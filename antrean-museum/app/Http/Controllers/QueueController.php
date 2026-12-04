@@ -324,7 +324,12 @@ class QueueController extends Controller
             ->latest()
             ->first();
         $stats = $this->statistics();
-        $ads = MuseumAd::orderBy('sort_order')->orderBy('id')->get();
+        $ads = MuseumAd::query()
+            ->select(['id', 'title', 'description', 'image_path', 'duration_seconds', 'sort_order', 'is_active'])
+            ->selectRaw('image_data IS NOT NULL AS has_database_image')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
 
         return view('queue.admin', compact('currentQueue', 'queues', 'stats', 'ads'));
     }
