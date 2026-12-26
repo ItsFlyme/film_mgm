@@ -15,16 +15,16 @@
 
 <body class="admin-page">
     <header class="site-header">
-        <a href="{{ route('queue.index') }}" class="brand" aria-label="Teater Film Dokumenter Museum Gunungapi Merapi">
-            <span class="brand-mark" aria-hidden="true">
+        <div class="brand">
+            <button type="button" class="brand-mark theme-logo-toggle" aria-label="Aktifkan mode gelap" aria-pressed="false" title="Ganti tema">
                 <img class="brand-logo brand-logo-light" src="{{ asset('images/mgm-logo-light.png') }}" alt="">
                 <img class="brand-logo brand-logo-dark" src="{{ asset('images/mgm-logo-dark.png') }}" alt="">
-            </span>
-            <span class="brand-copy">
+            </button>
+            <a class="brand-copy" href="{{ route('queue.index') }}" aria-label="Teater Film Dokumenter Museum Gunungapi Merapi">
                 <strong>MUSEUM GUNUNGAPI MERAPI</strong>
                 <span>Sistem antrean teater film</span>
-            </span>
-        </a>
+            </a>
+        </div>
 
         <div class="header-center">
             <nav class="site-nav" aria-label="Navigasi halaman">
@@ -53,9 +53,17 @@
             </div>
             <div class="sidebar-group">
                 <p class="sidebar-label">Pengelolaan</p>
+                <a class="sidebar-link" href="{{ route('queue.film-titles.index') }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"></path></svg>
+                    Judul film dokumenter
+                </a>
+                <a class="sidebar-link" href="{{ route('queue.ads.manage') }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
+                    Editor slide promosi TV
+                </a>
                 <a class="sidebar-link" href="{{ route('queue.history') }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5m4-1v5l3 2"></path></svg>
-                    Riwayat 30 hari
+                    Riwayat semua waktu
                 </a>
                 <a class="sidebar-link" href="{{ route('queue.account-settings.edit') }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20v-1.5a7 7 0 0 1 14 0V20"></path></svg>
@@ -83,6 +91,13 @@
 
             @if(session('success'))
                 <div class="alert alert-success py-2" role="status">{{ session('success') }}</div>
+            @endif
+            @if(session('new_account_recovery_code'))
+                <div class="alert alert-warning" role="status">
+                    Kode pemulihan untuk <strong>{{ session('new_account_username') }}</strong>:
+                    <code class="d-block mt-2 fs-6 user-select-all">{{ session('new_account_recovery_code') }}</code>
+                    <span class="d-block mt-2">Salin dan berikan kode ini kepada pemilik akun. Kode hanya ditampilkan sekali.</span>
+                </div>
             @endif
             @if($errors->any())
                 <div class="alert alert-danger py-2" role="alert">

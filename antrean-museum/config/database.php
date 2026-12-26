@@ -2,6 +2,14 @@
 
 use Illuminate\Support\Str;
 
+$mysqlSslCa = class_exists(\Pdo\Mysql::class)
+    ? \Pdo\Mysql::ATTR_SSL_CA
+    : \PDO::MYSQL_ATTR_SSL_CA;
+
+$mysqlSslVerifyServerCert = class_exists(\Pdo\Mysql::class)
+    ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT
+    : \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT;
+
 return [
 
     /*
@@ -59,8 +67,8 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                \PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-                \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
+                $mysqlSslCa => env('MYSQL_ATTR_SSL_CA'),
+                $mysqlSslVerifyServerCert => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
             ]) : [],
         ],
 
@@ -80,8 +88,8 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                \PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-                \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
+                $mysqlSslCa => env('MYSQL_ATTR_SSL_CA'),
+                $mysqlSslVerifyServerCert => env('MYSQL_ATTR_SSL_VERIFY_SERVER_CERT'),
             ]) : [],
         ],
 

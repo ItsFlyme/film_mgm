@@ -11,20 +11,34 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="{{ asset('css/queue-theme.css') }}" rel="stylesheet">
+    <style>
+        .queue-edit-dialog {
+            width: min(560px, calc(100vw - 2rem));
+            max-height: calc(100vh - 2rem);
+            margin: auto;
+            padding: 0;
+            border: 0;
+            border-radius: .75rem;
+            box-shadow: 0 1rem 3rem rgba(15, 23, 42, .25);
+        }
+        .queue-edit-dialog::backdrop {
+            background: rgba(15, 23, 42, .55);
+        }
+    </style>
 </head>
 
 <body class="admin-page">
     <header class="site-header">
-        <a href="{{ route('queue.index') }}" class="brand" aria-label="Teater Film Dokumenter Museum Gunungapi Merapi">
-            <span class="brand-mark" aria-hidden="true">
+        <div class="brand">
+            <button type="button" class="brand-mark theme-logo-toggle" aria-label="Aktifkan mode gelap" aria-pressed="false" title="Ganti tema">
                 <img class="brand-logo brand-logo-light" src="{{ asset('images/mgm-logo-light.png') }}" alt="">
                 <img class="brand-logo brand-logo-dark" src="{{ asset('images/mgm-logo-dark.png') }}" alt="">
-            </span>
-            <span class="brand-copy">
+            </button>
+            <a class="brand-copy" href="{{ route('queue.index') }}" aria-label="Teater Film Dokumenter Museum Gunungapi Merapi">
                 <strong>MUSEUM GUNUNGAPI MERAPI</strong>
                 <span>Sistem antrean teater film</span>
-            </span>
-        </a>
+            </a>
+        </div>
 
         <div class="header-center">
             <nav class="site-nav" aria-label="Navigasi halaman">
@@ -46,27 +60,31 @@
         <aside class="admin-sidebar" aria-label="Navigasi dashboard">
             <div class="sidebar-group">
                 <p class="sidebar-label">Navigasi</p>
-                <a class="sidebar-link" href="#admin-overview">
+                <a class="sidebar-link" href="{{ request()->routeIs('queue.history') ? route('queue.admin') : '#admin-overview' }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z"></path></svg>
                     Ringkasan operasional
                 </a>
             </div>
             <div class="sidebar-group">
                 <p class="sidebar-label">Admin / Operator Loket</p>
-                <a class="sidebar-link" href="#queue-controls" aria-current="page">
+                <a class="sidebar-link" href="{{ request()->routeIs('queue.history') ? route('queue.admin').'#queue-controls' : '#queue-controls' }}" @unless(request()->routeIs('queue.history')) aria-current="page" @endunless>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"></path><circle cx="8" cy="5" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="10" cy="19" r="1"></circle></svg>
                     Kontrol antrean
                 </a>
             </div>
             <div class="sidebar-group">
                 <p class="sidebar-label">Pengelolaan</p>
-                <a class="sidebar-link" href="#carousel-management">
+                <a class="sidebar-link" href="{{ route('queue.film-titles.index') }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"></path></svg>
+                    Judul film dokumenter
+                </a>
+                <a class="sidebar-link" href="{{ route('queue.ads.manage') }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
                     Editor slide promosi TV
                 </a>
                 <a class="sidebar-link" href="{{ route('queue.history') }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5m4-1v5l3 2"></path></svg>
-                    Riwayat 30 hari
+                    Riwayat semua waktu
                 </a>
                 <a class="sidebar-link" href="{{ route('queue.account-settings.edit') }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20v-1.5a7 7 0 0 1 14 0V20"></path></svg>
@@ -95,6 +113,20 @@
                 <span class="admin-online"><span class="admin-online-indicator" aria-hidden="true"></span>Loket aktif · Online</span>
             </section>
 
+            @if(session('success'))
+            <div class="alert alert-success py-2" role="status">{{ session('success') }}</div>
+            @endif
+            @if($errors->any())
+            <div class="alert alert-danger py-2" role="alert">
+                <ul class="mb-0">
+                    @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
+            <div id="queue-update-success" class="alert alert-success py-2" role="status" hidden></div>
+
             <section class="admin-summary-grid" aria-label="Ringkasan operasional">
                 <div class="admin-stats-column">
                     <section class="stats-grid" aria-label="Statistik pengunjung">
@@ -117,7 +149,7 @@
                             </div>
                         </article>
                     </section>
-                    <p class="stat-note">Rombongan dihitung dari satu perwakilan yang mendaftar, bukan jumlah anggota rombongan.</p>
+                    <p class="stat-note">Statistik kategori menghitung pendaftaran; jumlah pengunjung tercatat terpisah.</p>
                 </div>
 
                 <section id="queue-controls" class="panel admin-call-panel" aria-label="Kontrol pemanggilan antrean">
@@ -134,100 +166,12 @@
                 </section>
             </section>
 
-            @unless(request()->routeIs('queue.history'))
-            <section id="carousel-management" class="panel admin-section">
-                <div class="admin-section-head">
-                    <div>
-                        <h2 class="panel-title">Kelola carousel promosi</h2>
-                        <p>Gunakan gambar lanskap rasio 16:9 (disarankan 1920 x 1080 px) agar tampil pas di carousel. Rasio lain tetap utuh, tetapi bisa menyisakan ruang kosong. Format JPG, PNG, atau WebP; ukuran maksimal 2 MB.</p>
-                    </div>
-                </div>
-
-                @if(session('success'))
-                <div class="alert alert-success py-2" role="status">{{ session('success') }}</div>
-                @endif
-
-                @if($errors->any())
-                <div class="alert alert-danger py-2" role="alert">
-                    <ul class="mb-0">
-                        @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-                @endif
-
-                <form action="{{ route('queue.ads.store') }}" method="POST" enctype="multipart/form-data" class="ad-form row g-3 mb-3">
-                    @csrf
-                    <div class="col-md-6">
-                        <label for="ad-title" class="form-label">Judul iklan</label>
-                        <input id="ad-title" name="title" type="text" maxlength="120" class="form-control" value="{{ old('title') }}" placeholder="Contoh: Jadwal pameran museum" required>
-                    </div>
-                    <div class="col-md-6">
-                        <label for="ad-image" class="form-label">Gambar iklan</label>
-                        <input id="ad-image" name="image" type="file" accept=".jpg,.jpeg,.jpe,.jfif,.png,.webp,image/jpeg,image/png,image/webp" class="form-control" required>
-                    </div>
-                    <div class="col-12">
-                        <label for="ad-description" class="form-label">Keterangan (opsional)</label>
-                        <textarea id="ad-description" name="description" rows="2" maxlength="500" class="form-control" placeholder="Tulis keterangan singkat untuk mendampingi gambar promosi...">{{ old('description') }}</textarea>
-                    </div>
-                    <div class="col-sm-4 col-md-3">
-                        <label for="ad-duration" class="form-label">Durasi tampil (detik)</label>
-                        <input id="ad-duration" name="duration_seconds" type="number" min="3" max="60" class="form-control" value="{{ old('duration_seconds', 8) }}" required>
-                    </div>
-                    <div class="col-sm-4 col-md-3">
-                        <label for="ad-order" class="form-label">Urutan tampil</label>
-                        <input id="ad-order" name="sort_order" type="number" min="0" max="10000" class="form-control" value="{{ old('sort_order') }}" placeholder="Otomatis jika kosong">
-                    </div>
-                    <div class="col-sm-4 col-md-3 d-flex align-items-end">
-                        <div class="form-check mb-2">
-                            <input id="ad-active" name="is_active" type="checkbox" value="1" class="form-check-input" @checked(old('is_active', '1'))>
-                            <label for="ad-active" class="form-check-label">Langsung aktifkan</label>
-                        </div>
-                    </div>
-                    <div class="col-md-3 d-flex align-items-end">
-                        <button type="submit" class="btn btn-accent fw-bold admin-ad-submit">+ Tambah iklan</button>
-                    </div>
-                </form>
-
-                <div class="panel-heading mb-2">
-                    <h3 class="panel-title">Daftar iklan terpasang</h3>
-                    <span class="eyebrow">{{ $ads->count() }} iklan</span>
-                </div>
-                @forelse($ads as $ad)
-                <article class="admin-ad-item">
-                    <img src="{{ $ad->imageUrl() }}" alt="{{ $ad->title }}">
-                    <div class="admin-ad-copy">
-                        <strong>{{ $ad->title }}</strong>
-                        <span>{{ $ad->description ?: 'Tanpa keterangan' }}</span>
-                        <span>{{ $ad->duration_seconds }} detik · Urutan {{ $ad->sort_order }}</span>
-                    </div>
-                    <div class="admin-ad-actions">
-                        <span class="status-pill {{ $ad->is_active ? 'is-called' : '' }}">{{ $ad->is_active ? 'Aktif' : 'Nonaktif' }}</span>
-                        <form action="{{ route('queue.ads.toggle', $ad) }}" method="POST">
-                            @csrf
-                            @method('PATCH')
-                            <button type="submit" class="btn btn-outline-secondary btn-sm">{{ $ad->is_active ? 'Nonaktifkan' : 'Aktifkan' }}</button>
-                        </form>
-                        <form action="{{ route('queue.ads.destroy', $ad) }}" method="POST" onsubmit="return confirm('Hapus iklan ini beserta gambarnya?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
-                        </form>
-                    </div>
-                </article>
-                @empty
-                <p class="text-body-secondary small mb-0">Belum ada iklan aktif. Tambahkan gambar melalui formulir di atas.</p>
-                @endforelse
-            </section>
-            @endunless
-
             <section id="queue-list" class="panel admin-section">
                 <div class="admin-section-head">
                     <div>
                         <h2 class="panel-title">
                             @if(request()->routeIs('queue.history'))
-                            Riwayat antrean · 30 hari terakhir
+                            Riwayat antrean · {{ request('month') ? 'Bulan '.request('month') : 'Semua waktu' }}
                             @else
                             Daftar antrean hari ini
                             @endif
@@ -237,9 +181,27 @@
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         @if(request()->routeIs('queue.history'))
                         <a href="{{ route('queue.admin') }}" class="btn btn-outline-secondary btn-sm">Kembali ke hari ini</a>
-                        <a href="{{ route('queue.history.export') }}" class="btn btn-outline-accent btn-sm">Unduh Excel</a>
+                        <form action="{{ route('queue.history') }}" method="GET" class="history-month-filter">
+                            <label for="history-month" class="form-label mb-0">Cek data per bulan</label>
+                            <input id="history-month" name="month" type="month" class="form-control form-control-sm" value="{{ request('month') }}">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Tampilkan</button>
+                        </form>
+                        <a href="{{ route('queue.history.export', request()->only('month')) }}" class="btn btn-outline-accent btn-sm">Unduh Excel</a>
+                        @if(request()->filled('month'))
+                        <a href="{{ route('queue.history') }}" class="btn btn-outline-secondary btn-sm">Semua waktu</a>
+                        <form action="{{ route('queue.history.destroy-month', ['month' => request('month')]) }}" method="POST" onsubmit="return confirm('Hapus semua riwayat bulan {{ request('month') }}? Data antrean hari ini pada bulan tersebut juga dihapus dari layar TV.')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Hapus bulan {{ request('month') }}</button>
+                        </form>
+                        @endif
+                        <form action="{{ route('queue.history.destroy-all') }}" method="POST" onsubmit="return confirm('Hapus SELURUH riwayat antrean? Ini termasuk antrean hari ini dan akan mengosongkan data pada layar TV.')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-danger btn-sm">Hapus semua riwayat</button>
+                        </form>
                         @else
-                        <a href="{{ route('queue.history') }}" class="btn btn-outline-secondary btn-sm">Riwayat 30 hari</a>
+                        <a href="{{ route('queue.history') }}" class="btn btn-outline-secondary btn-sm">Riwayat semua waktu</a>
                         <button id="btn-delete-all" class="btn btn-outline-danger btn-sm">Hapus antrean hari ini</button>
                         @endif
                     </div>
@@ -250,9 +212,10 @@
                         <thead>
                             <tr>
                                 <th>No. antrean</th>
-                                <th>Nama perwakilan</th>
+                                <th>Pengunjung</th>
                                 <th>Instansi</th>
                                 <th>Kategori</th>
+                                <th>Jumlah pengunjung</th>
                                 <th>Judul film</th>
                                 <th>Sesi</th>
                                 <th>Tanggal</th>
@@ -267,14 +230,28 @@
                                 <td>{{ $queue->visitor_name }}</td>
                                 <td>{{ $queue->institution_name ?? '—' }}</td>
                                 <td>{{ $queue->visitor_type === 'group' ? 'Rombongan' : 'Individu' }}</td>
+                                <td>{{ $queue->visitor_count }}</td>
                                 <td>{{ $queue->movie_title }}</td>
                                 <td>{{ $queue->session_time }}</td>
                                 <td>{{ $queue->created_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') }}</td>
                                 <td><span class="status-pill {{ $queue->status === 'called' ? 'is-called' : ($queue->status === 'waiting' ? 'is-waiting' : '') }}">{{ ucfirst($queue->status) }}</span></td>
-                                <td><button class="btn btn-outline-danger btn-sm btn-delete" data-id="{{ $queue->id }}">Hapus</button></td>
+                                <td class="text-nowrap">
+                                    @unless(request()->routeIs('queue.history'))
+                                    <button
+                                        class="btn btn-outline-secondary btn-sm btn-edit"
+                                        data-id="{{ $queue->id }}"
+                                        data-visitor-type="{{ $queue->visitor_type ?? 'individual' }}"
+                                        data-institution-name="{{ $queue->institution_name }}"
+                                        data-visitor-count="{{ $queue->visitor_count ?? 1 }}"
+                                        data-movie-title="{{ $queue->movie_title }}"
+                                        data-session-time="{{ substr((string) $queue->session_time, 0, 5) }}"
+                                    >Edit</button>
+                                    @endunless
+                                    <button class="btn btn-outline-danger btn-sm btn-delete" data-id="{{ $queue->id }}">Hapus</button>
+                                </td>
                             </tr>
                             @empty
-                            <tr><td colspan="9" class="text-center text-body-secondary py-4">Belum ada data antrean.</td></tr>
+                            <tr><td colspan="10" class="text-center text-body-secondary py-4">Belum ada data antrean.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -282,6 +259,50 @@
             </section>
         </main>
     </div>
+
+    @unless(request()->routeIs('queue.history'))
+    <dialog id="queue-edit-dialog" class="queue-edit-dialog">
+        <form id="queue-edit-form" method="POST" class="p-4">
+            @csrf
+            @method('PATCH')
+            <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+                <div>
+                    <h2 class="h5 mb-1">Edit data antrean</h2>
+                    <p class="text-body-secondary small mb-0">Perubahan langsung tersimpan dan diperbarui pada layar TV.</p>
+                </div>
+                <button type="button" class="btn-close" id="queue-edit-close" aria-label="Tutup"></button>
+            </div>
+            <div id="queue-edit-error" class="alert alert-danger py-2" role="alert" hidden></div>
+            <div class="mb-3">
+                <label for="edit-visitor-type" class="form-label">Jenis pengunjung</label>
+                <select id="edit-visitor-type" name="visitor_type" class="form-select" required>
+                    <option value="individual">Individu</option>
+                    <option value="group">Rombongan / instansi</option>
+                </select>
+            </div>
+            <div id="edit-institution-wrapper" class="mb-3" hidden>
+                <label for="edit-institution-name" class="form-label">Nama rombongan / instansi</label>
+                <input id="edit-institution-name" name="institution_name" type="text" maxlength="255" class="form-control">
+            </div>
+            <div class="mb-3">
+                <label for="edit-visitor-count" class="form-label">Jumlah pengunjung</label>
+                <input id="edit-visitor-count" name="visitor_count" type="number" min="1" class="form-control" required>
+            </div>
+            <div class="mb-3">
+                <label for="edit-movie-title" class="form-label">Judul film</label>
+                <input id="edit-movie-title" name="movie_title" type="text" maxlength="255" class="form-control" required>
+            </div>
+            <div class="mb-4">
+                <label for="edit-session-time" class="form-label">Sesi pemutaran</label>
+                <input id="edit-session-time" name="session_time" type="time" step="60" class="form-control" required>
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" id="queue-edit-cancel" class="btn btn-outline-secondary">Batal</button>
+                <button type="submit" class="btn btn-accent">Simpan perubahan</button>
+            </div>
+        </form>
+    </dialog>
+    @endunless
 
     <script>
         const isHistoryPage = {{ request()->routeIs('queue.history') ? 'true' : 'false' }};
@@ -332,7 +353,7 @@
             if (queues.length === 0) {
                 const row = document.createElement('tr');
                 const cell = appendCell(row, 'Belum ada data antrean.', 'text-center text-body-secondary py-4');
-                cell.colSpan = 9;
+                cell.colSpan = 10;
                 table.append(row);
                 return;
             }
@@ -353,6 +374,7 @@
                 appendCell(row, queue.visitor_name);
                 appendCell(row, queue.institution_name || '—');
                 appendCell(row, queue.visitor_type === 'group' ? 'Rombongan' : 'Individu');
+                appendCell(row, queue.visitor_count);
                 appendCell(row, queue.movie_title);
                 appendCell(row, queue.session_time);
                 appendCell(row, dateFormatter.format(new Date(queue.created_at)));
@@ -367,10 +389,22 @@
 
                 const actionCell = document.createElement('td');
                 actionCell.className = '';
+                const editButton = document.createElement('button');
+                editButton.className = 'btn btn-outline-secondary btn-sm btn-edit';
+                editButton.dataset.id = queue.id;
+                editButton.dataset.visitorType = queue.visitor_type || 'individual';
+                editButton.dataset.institutionName = queue.institution_name || '';
+                editButton.dataset.visitorCount = queue.visitor_count || 1;
+                editButton.dataset.movieTitle = queue.movie_title || '';
+                editButton.dataset.sessionTime = (queue.session_time || '').slice(0, 5);
+                editButton.textContent = 'Edit';
+                actionCell.append(editButton);
+
                 const deleteButton = document.createElement('button');
                 deleteButton.className = 'btn btn-outline-danger btn-sm btn-delete';
                 deleteButton.dataset.id = queue.id;
                 deleteButton.textContent = 'Hapus';
+                deleteButton.classList.add('ms-1');
                 actionCell.append(deleteButton);
                 row.append(actionCell);
                 table.append(row);
@@ -395,8 +429,24 @@
             const nextButton = event.target.closest('#btn-next');
             const deleteAllButton = event.target.closest('#btn-delete-all');
             const deleteButton = event.target.closest('.btn-delete');
+            const editButton = event.target.closest('.btn-edit');
 
             try {
+                if (editButton) {
+                    const dialog = document.getElementById('queue-edit-dialog');
+                    const form = document.getElementById('queue-edit-form');
+                    form.action = `{{ url('/antrean/admin/queue') }}/${editButton.dataset.id}`;
+                    form.elements.visitor_type.value = editButton.dataset.visitorType;
+                    form.elements.institution_name.value = editButton.dataset.institutionName;
+                    form.elements.visitor_count.value = editButton.dataset.visitorCount;
+                    form.elements.movie_title.value = editButton.dataset.movieTitle;
+                    form.elements.session_time.value = editButton.dataset.sessionTime;
+                    document.getElementById('queue-edit-error').hidden = true;
+                    document.getElementById('queue-update-success').hidden = true;
+                    dialog.showModal();
+                    document.getElementById('edit-visitor-type').dispatchEvent(new Event('change'));
+                }
+
                 if (nextButton) {
                     const response = await fetch("{{ route('queue.call') }}", {
                         method: 'POST',
@@ -443,6 +493,54 @@
                 alert(error.message);
             }
         });
+
+        if (!isHistoryPage) {
+            const dialog = document.getElementById('queue-edit-dialog');
+            const form = document.getElementById('queue-edit-form');
+            const visitorTypeInput = document.getElementById('edit-visitor-type');
+            const institutionWrapper = document.getElementById('edit-institution-wrapper');
+            const institutionInput = document.getElementById('edit-institution-name');
+
+            const updateInstitutionField = () => {
+                const isGroup = visitorTypeInput.value === 'group';
+                institutionWrapper.hidden = !isGroup;
+                institutionInput.required = isGroup;
+                if (!isGroup) institutionInput.value = '';
+            };
+
+            visitorTypeInput.addEventListener('change', updateInstitutionField);
+            document.getElementById('queue-edit-close').addEventListener('click', () => dialog.close());
+            document.getElementById('queue-edit-cancel').addEventListener('click', () => dialog.close());
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const errorBox = document.getElementById('queue-edit-error');
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRF-TOKEN': "{{ csrf_token() }}",
+                            'Accept': 'application/json'
+                        },
+                        body: new FormData(form)
+                    });
+                    const result = await response.json();
+                    if (!response.ok) {
+                        const firstError = Object.values(result.errors || {}).flat()[0];
+                        throw new Error(firstError || result.message || 'Data antrean gagal diperbarui.');
+                    }
+
+                    dialog.close();
+                    const successMessage = document.getElementById('queue-update-success');
+                    successMessage.textContent = result.message;
+                    successMessage.hidden = false;
+                    await refreshAdminData();
+                } catch (error) {
+                    errorBox.textContent = error.message;
+                    errorBox.hidden = false;
+                }
+            });
+        }
 
         updateClock();
         setInterval(updateClock, 1000);
