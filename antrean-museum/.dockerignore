@@ -8,3 +8,4 @@ public/build
 public/hot
 storage/logs
 database/*.sqlite
+bootstrap/cache/*.php
