@@ -11,8 +11,10 @@ class Queue extends Model
         'visitor_name',
         'visitor_type',
         'institution_name',
+        'visitor_count',
         'movie_title',
         'session_time',
         'status',
+        'called_at',
     ];
 }

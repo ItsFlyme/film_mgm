@@ -22,7 +22,7 @@ final class QueueHistoryWorkbook
             throw new RuntimeException('Tidak dapat membuat workbook Excel.');
         }
 
-        $headers = ['No. Antrean', 'Nama Perwakilan', 'Nama Instansi', 'Kategori', 'Judul Film', 'Sesi', 'Tanggal', 'Status'];
+        $headers = ['No. Antrean', 'Nama Perwakilan', 'Nama Instansi', 'Kategori', 'Jumlah Pengunjung', 'Judul Film', 'Sesi', 'Tanggal', 'Status'];
         $rows = [self::row($headers, 1, 1)];
 
         $rowNumber = 2;
@@ -32,6 +32,7 @@ final class QueueHistoryWorkbook
                 $queue->visitor_name,
                 $queue->institution_name ?? '-',
                 $queue->visitor_type === 'group' ? 'Rombongan' : 'Individu',
+                $queue->visitor_count,
                 $queue->movie_title,
                 $queue->session_time,
                 $queue->created_at?->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
@@ -59,7 +60,7 @@ XML);
         $zip->addFromString('xl/workbook.xml', <<<'XML'
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-  <sheets><sheet name="Riwayat 30 Hari" sheetId="1" r:id="rId1"/></sheets>
+  <sheets><sheet name="Riwayat Antrean" sheetId="1" r:id="rId1"/></sheets>
 </workbook>
 XML);
         $zip->addFromString('xl/_rels/workbook.xml.rels', <<<'XML'
@@ -83,15 +84,16 @@ XML);
         $worksheet = sprintf(
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<dimension ref="A1:H%d"/><sheetViews><sheetView workbookViewId="0">'
+            .'<dimension ref="A1:I%d"/><sheetViews><sheetView workbookViewId="0">'
             .'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
             .'</sheetView></sheetViews><cols>'
             .'<col min="1" max="1" width="16" customWidth="1"/>'
             .'<col min="2" max="3" width="28" customWidth="1"/>'
             .'<col min="4" max="4" width="16" customWidth="1"/>'
-            .'<col min="5" max="5" width="30" customWidth="1"/>'
-            .'<col min="6" max="8" width="20" customWidth="1"/>'
-            .'</cols><sheetData>%s</sheetData><autoFilter ref="A1:H%d"/>'
+            .'<col min="5" max="5" width="20" customWidth="1"/>'
+            .'<col min="6" max="6" width="30" customWidth="1"/>'
+            .'<col min="7" max="9" width="20" customWidth="1"/>'
+            .'</cols><sheetData>%s</sheetData><autoFilter ref="A1:I%d"/>'
             .'<pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/>'
             .'</worksheet>',
             $lastRow,
@@ -110,7 +112,7 @@ XML);
 
     private static function row(array $values, int $style, int $rowNumber): string
     {
-        static $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+        static $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
 
         $cells = '';
         foreach ($values as $index => $value) {

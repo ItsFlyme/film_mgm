@@ -22,7 +22,104 @@ class AuthenticationAndAccountsTest extends TestCase
         $this->get(route('login'))
             ->assertOk()
             ->assertSee('Masuk Sistem Teater')
+            ->assertSee('Lupa password?')
+            ->assertSee('href="'.route('password.request').'"', false)
             ->assertDontSee('Daftar akun');
+    }
+
+    public function test_login_logo_toggles_theme_without_navigating_to_the_tv_page(): void
+    {
+        $this->withoutVite()
+            ->get(route('login'))
+            ->assertOk()
+            ->assertSee('class="login-logo-toggle theme-logo-toggle"', false)
+            ->assertSee('class="login-logo-dark"', false)
+            ->assertSee('class="login-tv-link', false)
+            ->assertDontSee('id="queue-theme-toggle"', false)
+            ->assertDontSee('class="theme-toggle"', false);
+    }
+
+    public function test_password_recovery_page_uses_username_and_recovery_code(): void
+    {
+        $this->withoutVite();
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('Username')
+            ->assertSee('Kode pemulihan')
+            ->assertSee('Password baru')
+            ->assertSee('action="'.route('password.recovery').'"', false)
+            ->assertDontSee('Email akun');
+    }
+
+    public function test_valid_recovery_code_resets_password_and_is_invalidated(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'operator',
+            'password' => 'old-password',
+            'remember_token' => 'old-remember-token',
+        ]);
+        $user->password_recovery_code = Hash::make('SAVED-RECOVERY-CODE');
+        $user->save();
+
+        $this->post(route('password.recovery'), [
+            'username' => 'operator',
+            'recovery_code' => 'SAVED-RECOVERY-CODE',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertRedirect(route('login'))
+            ->assertSessionHas('status');
+
+        $this->assertTrue(Hash::check('new-password', $user->fresh()->password));
+        $this->assertNull($user->fresh()->password_recovery_code);
+        $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
+
+        $this->from(route('password.request'))->post(route('password.recovery'), [
+            'username' => 'operator',
+            'recovery_code' => 'SAVED-RECOVERY-CODE',
+            'password' => 'another-password',
+            'password_confirmation' => 'another-password',
+        ])->assertRedirect(route('password.request'))
+            ->assertSessionHasErrors('username');
+
+        $this->assertTrue(Hash::check('new-password', $user->fresh()->password));
+    }
+
+    public function test_wrong_recovery_code_does_not_change_password(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'operator',
+            'password' => 'old-password',
+        ]);
+        $user->password_recovery_code = Hash::make('SAVED-RECOVERY-CODE');
+        $user->save();
+
+        $this->from(route('password.request'))->post(route('password.recovery'), [
+            'username' => 'operator',
+            'recovery_code' => 'WRONG-CODE',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertRedirect(route('password.request'))
+            ->assertSessionHasErrors('username');
+
+        $this->assertTrue(Hash::check('old-password', $user->fresh()->password));
+    }
+
+    public function test_authenticated_user_can_generate_a_hashed_recovery_code(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'operator',
+            'password' => 'current-password',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('queue.account-settings.recovery-code'), [
+                'current_password' => 'current-password',
+            ])->assertRedirect(route('queue.account-settings.edit'))
+            ->assertSessionHas('recovery_code');
+
+        $code = session('recovery_code');
+        $this->assertNotEmpty($code);
+        $this->assertTrue(Hash::check($code, $user->fresh()->password_recovery_code));
     }
 
     public function test_login_accepts_username_remembers_session_and_redirects_to_kiosk(): void
@@ -221,6 +318,8 @@ class AuthenticationAndAccountsTest extends TestCase
 
         $staff = User::where('username', 'new-operator')->firstOrFail();
         $this->assertTrue(Hash::check('new-password', $staff->password));
+        $this->assertNotEmpty(session('new_account_recovery_code'));
+        $this->assertTrue(Hash::check(session('new_account_recovery_code'), $staff->password_recovery_code));
 
         $this->patch(route('queue.accounts.update', $staff), [
             'username' => 'updated-operator',

@@ -30,7 +30,7 @@ class MuseumAdTest extends TestCase
             'image' => UploadedFile::fake()->image('pameran.jpeg'),
             'duration_seconds' => 12,
             'is_active' => '1',
-        ])->assertRedirect(route('queue.admin').'#carousel-management')
+        ])->assertRedirect(route('queue.ads.manage'))
             ->assertSessionHas('success');
 
         $ad = MuseumAd::firstOrFail();
@@ -58,7 +58,7 @@ class MuseumAdTest extends TestCase
             'title' => 'Pameran Sejarah',
             'image' => UploadedFile::fake()->image('pameran.jpeg'),
             'duration_seconds' => 12,
-        ])->assertRedirect(route('queue.admin').'#carousel-management');
+        ])->assertRedirect(route('queue.ads.manage'));
 
         $ad = MuseumAd::firstOrFail();
         Storage::disk('s3')->assertExists($ad->image_path);
@@ -106,6 +106,18 @@ class MuseumAdTest extends TestCase
             ->assertJsonPath('ads.0.image_url', Storage::disk('public')->url('museum-ads/first.jpg'));
     }
 
+    public function test_promotion_editor_has_its_own_management_page(): void
+    {
+        $this->get(route('queue.ads.manage'))
+            ->assertOk()
+            ->assertSee('Editor slide promosi TV')
+            ->assertSee('action="'.route('queue.ads.store').'"', false);
+
+        $this->get(route('queue.admin'))
+            ->assertOk()
+            ->assertDontSee('Kelola carousel promosi');
+    }
+
     public function test_admin_can_toggle_an_ad_and_delete_its_image(): void
     {
         Storage::fake('public');
@@ -118,11 +130,11 @@ class MuseumAdTest extends TestCase
         ]);
 
         $this->patch(route('queue.ads.toggle', $ad))
-            ->assertRedirect(route('queue.admin').'#carousel-management');
+            ->assertRedirect(route('queue.ads.manage'));
         $this->assertDatabaseHas('museum_ads', ['id' => $ad->id, 'is_active' => false]);
 
         $this->delete(route('queue.ads.destroy', $ad))
-            ->assertRedirect(route('queue.admin').'#carousel-management');
+            ->assertRedirect(route('queue.ads.manage'));
         $this->assertDatabaseMissing('museum_ads', ['id' => $ad->id]);
         Storage::disk('public')->assertMissing('museum-ads/slide.jpg');
     }

@@ -4,12 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Exports\QueueHistoryWorkbook;
 use App\Models\MuseumAd;
+use App\Models\MovieTitle;
 use App\Models\Queue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
 
@@ -17,6 +22,7 @@ class QueueController extends Controller
 {
     public function index()
     {
+        $this->advanceExpiredQueue();
         $currentQueue = Queue::where('status', 'called')->latest()->first();
         $waitingQueues = Queue::where('status', 'waiting')->oldest()->get();
 
@@ -25,16 +31,41 @@ class QueueController extends Controller
 
     public function monitorData(): JsonResponse
     {
+        $this->advanceExpiredQueue();
+
         return response()->json([
+            'sessionTimes' => $this->sessionTimesForToday(),
             'currentQueue' => Queue::query()
                 ->where('status', 'called')
                 ->latest()
-                ->first(['id', 'queue_number', 'visitor_name', 'institution_name', 'movie_title', 'session_time']),
+                ->first([
+                    'id',
+                    'queue_number',
+                    'visitor_name',
+                    'visitor_type',
+                    'institution_name',
+                    'visitor_count',
+                    'movie_title',
+                    'session_time',
+                    'status',
+                    'created_at',
+                ]),
             'waitingQueues' => Queue::query()
                 ->where('status', 'waiting')
                 ->oldest()
-                ->get(['id', 'queue_number', 'visitor_name', 'institution_name', 'movie_title', 'session_time']),
-        ]);
+                ->get([
+                    'id',
+                    'queue_number',
+                    'visitor_name',
+                    'visitor_type',
+                    'institution_name',
+                    'visitor_count',
+                    'movie_title',
+                    'session_time',
+                    'status',
+                    'created_at',
+                ]),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function adsData(): JsonResponse
@@ -86,6 +117,12 @@ class QueueController extends Controller
             ->first();
         $queues = Queue::whereBetween('created_at', [$todayStart, $todayEnd])->oldest()->get();
         $stats = $this->statistics();
+
+        return view('queue.admin', compact('currentQueue', 'queues', 'stats'));
+    }
+
+    public function manageAds(): View
+    {
         $ads = MuseumAd::query()
             ->select(['id', 'title', 'description', 'image_path', 'duration_seconds', 'sort_order', 'is_active'])
             ->selectRaw('image_data IS NOT NULL AS has_database_image')
@@ -93,12 +130,31 @@ class QueueController extends Controller
             ->orderBy('id')
             ->get();
 
-        return view('queue.admin', compact('currentQueue', 'queues', 'stats', 'ads'));
+        return view('queue.ads', compact('ads'));
     }
 
     public function kiosk()
     {
-        return view('queue.kiosk');
+        $sessionHours = self::registrationSessionHours();
+        $sessionMinutes = self::registrationSessionMinutes();
+        $filmTitles = MovieTitle::query()
+            ->where('is_active', true)
+            ->orderBy('title')
+            ->get();
+
+        return view('queue.kiosk', compact('sessionHours', 'sessionMinutes', 'filmTitles'));
+    }
+
+    public function registrationComplete(Request $request): View|RedirectResponse
+    {
+        $queueNumber = $request->session()->get('queue_number');
+        if (! $queueNumber) {
+            return redirect()->route('queue.kiosk');
+        }
+
+        $request->session()->forget('queue_number');
+
+        return view('queue.registration-complete', compact('queueNumber'));
     }
 
     public function storeAd(Request $request)
@@ -151,7 +207,7 @@ class QueueController extends Controller
             ]);
         }
 
-        return redirect()->to(route('queue.admin').'#carousel-management')
+        return redirect()->route('queue.ads.manage')
             ->with('success', 'Iklan carousel berhasil ditambahkan.');
     }
 
@@ -160,7 +216,7 @@ class QueueController extends Controller
         $ad->is_active = ! $ad->is_active;
         $ad->save();
 
-        return redirect()->to(route('queue.admin').'#carousel-management')
+        return redirect()->route('queue.ads.manage')
             ->with('success', 'Status iklan carousel berhasil diperbarui.');
     }
 
@@ -174,7 +230,7 @@ class QueueController extends Controller
             throw new RuntimeException('Iklan terhapus, tetapi file gambarnya gagal dihapus.');
         }
 
-        return redirect()->to(route('queue.admin').'#carousel-management')
+        return redirect()->route('queue.ads.manage')
             ->with('success', 'Iklan carousel berhasil dihapus.');
     }
 
@@ -182,18 +238,24 @@ class QueueController extends Controller
     {
         $validated = $request->validate([
             'visitor_type' => 'required|in:individual,group',
-            'visitor_name' => 'required|string|max:255',
             'institution_name' => 'required_if:visitor_type,group|nullable|string|max:255',
-            'movie_title' => 'required|string|max:255',
-            'session_time' => 'required|string|max:50',
+            'visitor_count' => 'required|integer|min:1',
+            'movie_title' => [
+                'required', 'string', 'max:255',
+                Rule::in(MovieTitle::query()->where('is_active', true)->pluck('title')->all()),
+            ],
+            'session_hour' => ['required', Rule::in(self::registrationSessionHours())],
+            'session_minute' => ['required', Rule::in(self::registrationSessionMinutes())],
         ]);
+
+        $sessionTime = $validated['session_hour'].':'.$validated['session_minute'].' WIB';
 
         if ($validated['visitor_type'] === 'group') {
             $institutionName = trim($validated['institution_name']);
             [$todayStart, $todayEnd] = $this->todayRange();
             $alreadyRegistered = Queue::whereBetween('created_at', [$todayStart, $todayEnd])
                 ->where('visitor_type', 'group')
-                ->where('session_time', $validated['session_time'])
+                ->where('session_time', $sessionTime)
                 ->whereRaw('LOWER(institution_name) = ?', [mb_strtolower($institutionName)])
                 ->exists();
 
@@ -218,29 +280,79 @@ class QueueController extends Controller
 
         Queue::create([
             'queue_number' => $queueNumber,
-            'visitor_name' => $validated['visitor_name'],
+            'visitor_name' => $validated['visitor_type'] === 'group' ? 'Rombongan' : 'Pengunjung',
             'visitor_type' => $validated['visitor_type'],
             'institution_name' => $validated['institution_name'],
+            'visitor_count' => $validated['visitor_count'],
             'movie_title' => $validated['movie_title'],
-            'session_time' => $validated['session_time'],
+            'session_time' => $sessionTime,
             'status' => 'waiting',
         ]);
 
-        return redirect()->route('queue.kiosk')->with('success', $queueNumber);
+        return redirect()->route('queue.registration.complete')->with('queue_number', $queueNumber);
+    }
+
+    public function updateTodayQueue(Request $request, int $id): JsonResponse
+    {
+        [$todayStart, $todayEnd] = $this->todayRange();
+        $queue = Queue::query()
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->findOrFail($id);
+
+        if ($request->input('visitor_type') === 'group' && is_string($request->input('institution_name'))) {
+            $request->merge(['institution_name' => trim($request->input('institution_name'))]);
+        }
+
+        $validated = $request->validate([
+            'visitor_type' => 'required|in:individual,group',
+            'institution_name' => 'required_if:visitor_type,group|nullable|string|max:255',
+            'visitor_count' => 'required|integer|min:1',
+            'movie_title' => 'required|string|max:255',
+            'session_time' => 'required|date_format:H:i',
+        ]);
+        $sessionTime = $validated['session_time'].' WIB';
+        $institutionName = $validated['visitor_type'] === 'group'
+            ? trim($validated['institution_name'])
+            : null;
+
+        if ($validated['visitor_type'] === 'group') {
+            $duplicateExists = Queue::query()
+                ->whereBetween('created_at', [$todayStart, $todayEnd])
+                ->where('id', '!=', $queue->id)
+                ->where('visitor_type', 'group')
+                ->where('session_time', $sessionTime)
+                ->whereRaw('LOWER(institution_name) = ?', [mb_strtolower($institutionName)])
+                ->exists();
+
+            if ($duplicateExists) {
+                return response()->json([
+                    'message' => 'Instansi ini sudah terdaftar pada sesi tersebut hari ini.',
+                    'errors' => ['institution_name' => ['Instansi ini sudah terdaftar pada sesi tersebut hari ini.']],
+                ], 422);
+            }
+        }
+
+        $queue->update([
+            'visitor_name' => $validated['visitor_type'] === 'group' ? 'Rombongan' : 'Pengunjung',
+            'visitor_type' => $validated['visitor_type'],
+            'institution_name' => $institutionName,
+            'visitor_count' => $validated['visitor_count'],
+            'movie_title' => $validated['movie_title'],
+            'session_time' => $sessionTime,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data antrean berhasil diperbarui.',
+        ]);
     }
 
     public function callNext()
     {
         [$todayStart, $todayEnd] = $this->todayRange();
-
-        Queue::whereBetween('created_at', [$todayStart, $todayEnd])
-            ->where('status', 'called')
-            ->update(['status' => 'completed']);
-
-        $nextQueue = Queue::whereBetween('created_at', [$todayStart, $todayEnd])
-            ->where('status', 'waiting')
-            ->oldest()
-            ->first();
+        $nextQueue = DB::transaction(
+            fn (): ?Queue => $this->advanceQueueForToday($todayStart, $todayEnd)
+        );
 
         if ($nextQueue) {
             $nextQueue->update(['status' => 'called']);
@@ -259,6 +371,7 @@ class QueueController extends Controller
 
     public function getData()
     {
+        $this->advanceExpiredQueue();
         [$todayStart, $todayEnd] = $this->todayRange();
 
         return response()->json([
@@ -307,53 +420,150 @@ class QueueController extends Controller
 
     public function history(Request $request)
     {
-        $request->validate(['date' => 'sometimes|date_format:Y-m-d']);
-        $historyQuery = $this->historyQuery();
-        if ($request->filled('date')) {
-            $date = Carbon::createFromFormat('Y-m-d', $request->input('date'), 'Asia/Jakarta');
-            $historyQuery->whereBetween('created_at', [
-                $date->copy()->startOfDay()->utc(),
-                $date->copy()->endOfDay()->utc(),
-            ]);
-        }
+        $validated = $request->validate(['month' => 'sometimes|nullable|date_format:Y-m']);
 
-        $queues = $historyQuery->latest()->get();
+        $queues = $this->historyQuery($validated['month'] ?? null)->latest()->get();
         [$todayStart, $todayEnd] = $this->todayRange();
         $currentQueue = Queue::whereBetween('created_at', [$todayStart, $todayEnd])
             ->where('status', 'called')
             ->latest()
             ->first();
         $stats = $this->statistics();
-        $ads = MuseumAd::query()
-            ->select(['id', 'title', 'description', 'image_path', 'duration_seconds', 'sort_order', 'is_active'])
-            ->selectRaw('image_data IS NOT NULL AS has_database_image')
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
 
-        return view('queue.admin', compact('currentQueue', 'queues', 'stats', 'ads'));
+        return view('queue.admin', compact('currentQueue', 'queues', 'stats'));
     }
 
-    public function exportHistory()
+    public function destroyHistoryMonth(Request $request, string $month): RedirectResponse
     {
-        $queues = $this->historyQuery()->latest()->get();
+        $request->merge(['month' => $month]);
+        $validated = $request->validate(['month' => 'required|date_format:Y-m']);
+        $deleted = $this->historyQuery($validated['month'])->delete();
+
+        return redirect()->route('queue.history', ['month' => $validated['month']])
+            ->with('success', $deleted.' antrean pada '.$validated['month'].' berhasil dihapus.');
+    }
+
+    public function destroyHistoryAll(): RedirectResponse
+    {
+        $deleted = Queue::query()->delete();
+
+        return redirect()->route('queue.history')
+            ->with('success', $deleted.' data antrean dari seluruh waktu berhasil dihapus.');
+    }
+
+    public function exportHistory(Request $request)
+    {
+        $validated = $request->validate(['month' => 'sometimes|nullable|date_format:Y-m']);
+        $month = $validated['month'] ?? null;
+        $queues = $this->historyQuery($month)->latest()->get();
         $path = QueueHistoryWorkbook::create($queues);
+        $filename = $month
+            ? 'riwayat-antrean-'.$month.'.xlsx'
+            : 'riwayat-antrean-semua-waktu-'.Carbon::now('Asia/Jakarta')->format('Y-m-d').'.xlsx';
 
         return response()->download(
             $path,
-            'riwayat-antrean-'.Carbon::now('Asia/Jakarta')->format('Y-m-d').'.xlsx',
+            $filename,
             ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
         )->deleteFileAfterSend(true);
     }
 
-    private function historyQuery(): Builder
+    private function historyQuery(?string $month = null): Builder
     {
-        $localNow = Carbon::now('Asia/Jakarta');
+        $query = Queue::query();
+        if ($month === null) {
+            return $query;
+        }
 
-        return Queue::whereBetween('created_at', [
-            $localNow->copy()->subDays(29)->startOfDay()->utc(),
-            $localNow->copy()->utc(),
+        $selectedMonth = Carbon::createFromFormat('!Y-m', $month, 'Asia/Jakarta');
+
+        return $query->whereBetween('created_at', [
+            $selectedMonth->copy()->startOfMonth()->utc(),
+            $selectedMonth->copy()->endOfMonth()->utc(),
         ]);
+    }
+
+    private function advanceExpiredQueue(): void
+    {
+        [$todayStart, $todayEnd] = $this->todayRange();
+
+        DB::transaction(function () use ($todayStart, $todayEnd): void {
+            $currentQueue = Queue::query()
+                ->whereBetween('created_at', [$todayStart, $todayEnd])
+                ->where('status', 'called')
+                ->latest()
+                ->lockForUpdate()
+                ->first();
+
+            if (! $currentQueue) {
+                return;
+            }
+
+            $calledAt = Carbon::parse($currentQueue->called_at ?? $currentQueue->updated_at, 'UTC');
+            if ($calledAt->gt(Carbon::now('UTC')->subMinutes(30))) {
+                return;
+            }
+
+            $this->advanceQueueForToday($todayStart, $todayEnd);
+        });
+    }
+
+    private function advanceQueueForToday(Carbon $todayStart, Carbon $todayEnd): ?Queue
+    {
+        Queue::query()
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->where('status', 'called')
+            ->update(['status' => 'completed']);
+
+        $nextQueue = Queue::query()
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->where('status', 'waiting')
+            ->oldest()
+            ->lockForUpdate()
+            ->first();
+
+        if ($nextQueue) {
+            $nextQueue->update([
+                'status' => 'called',
+                'called_at' => Carbon::now('UTC'),
+            ]);
+        }
+
+        return $nextQueue;
+    }
+
+    private function sessionTimesForToday()
+    {
+        [$todayStart, $todayEnd] = $this->todayRange();
+
+        return Queue::query()
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->whereNotNull('session_time')
+            ->distinct()
+            ->orderBy('session_time')
+            ->pluck('session_time');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function registrationSessionHours(): array
+    {
+        return array_map(
+            static fn (int $hour): string => sprintf('%02d', $hour),
+            range(8, 15),
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function registrationSessionMinutes(): array
+    {
+        return array_map(
+            static fn (int $minute): string => sprintf('%02d', $minute),
+            range(5, 55, 5),
+        );
     }
 
     private function statistics(): array

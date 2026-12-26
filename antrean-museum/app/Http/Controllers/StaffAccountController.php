@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -25,15 +27,21 @@ class StaffAccountController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        User::create([
+        $user = User::create([
             'name' => $validated['username'],
             'email' => $validated['username'].'@staff.local',
             'username' => $validated['username'],
             'role' => $validated['role'],
             'password' => $validated['password'],
         ]);
+        $recoveryCode = Str::upper(Str::random(40));
+        $user->password_recovery_code = Hash::make($recoveryCode);
+        $user->save();
 
-        return redirect()->route('queue.accounts.index')->with('success', 'Akun petugas berhasil ditambahkan.');
+        return redirect()->route('queue.accounts.index')
+            ->with('success', 'Akun petugas berhasil ditambahkan. Berikan kode pemulihan kepada pemilik akun.')
+            ->with('new_account_recovery_code', $recoveryCode)
+            ->with('new_account_username', $user->username);
     }
 
     public function update(Request $request, User $user): RedirectResponse

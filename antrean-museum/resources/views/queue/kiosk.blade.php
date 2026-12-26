@@ -16,10 +16,10 @@
 <body class="kiosk-page">
     <header class="site-header">
         <div class="brand">
-            <span class="brand-mark" aria-hidden="true">
+            <button type="button" class="brand-mark theme-logo-toggle" aria-label="Aktifkan mode gelap" aria-pressed="false" title="Ganti tema">
                 <img class="brand-logo brand-logo-light" src="{{ asset('images/mgm-logo-light.png') }}" alt="">
                 <img class="brand-logo brand-logo-dark" src="{{ asset('images/mgm-logo-dark.png') }}" alt="">
-            </span>
+            </button>
             <span class="brand-copy">
                 <strong>MUSEUM GUNUNGAPI MERAPI</strong>
                 <span>Teater Film Dokumenter</span>
@@ -47,13 +47,6 @@
             <h1 class="page-title">Registrasi Antrean Teater Film</h1>
             <p class="page-description">Pilih film dan sesi, lalu isi data pendaftaran antrean.</p>
 
-            @if(session('success'))
-            <div class="alert alert-success p-3 mt-4 mb-0" role="status">
-                Nomor antrean berhasil dibuat:
-                <strong class="d-block fs-3 mt-1">{{ session('success') }}</strong>
-            </div>
-            @endif
-
             @if(session('error'))
             <div class="alert alert-danger p-3 mt-4 mb-0" role="alert">{{ session('error') }}</div>
             @endif
@@ -76,27 +69,22 @@
                         <span class="kiosk-step-number" aria-hidden="true">1</span>
                         <span>Data pengunjung</span>
                     </h2>
-                    <div class="category-options mb-3">
-                        <label class="choice-card">
-                            <input id="visitor_type" type="radio" name="visitor_type" value="individual" required @checked(old('visitor_type', 'individual') === 'individual')>
-                            <span class="choice-title">Individu / keluarga</span>
-                            <span class="choice-meta">Pendaftaran perorangan</span>
-                        </label>
-                        <label class="choice-card">
-                            <input type="radio" name="visitor_type" value="group" required @checked(old('visitor_type') === 'group')>
-                            <span class="choice-title">Rombongan / instansi</span>
-                            <span class="choice-meta">Pendaftaran oleh satu perwakilan</span>
-                        </label>
+                    <div class="mb-3">
+                        <label for="visitor_type" class="form-label">Jenis pengunjung</label>
+                        <select id="visitor_type" name="visitor_type" required class="form-select">
+                            <option value="individual" @selected(old('visitor_type', 'individual') === 'individual')>Individu / keluarga</option>
+                            <option value="group" @selected(old('visitor_type') === 'group')>Rombongan / instansi</option>
+                        </select>
                     </div>
 
-                    <div class="mb-3">
-                        <label id="visitor-name-label" for="visitor_name" class="form-label">Nama pengunjung</label>
-                        <input id="visitor_name" type="text" name="visitor_name" required maxlength="255" placeholder="Masukkan nama pengunjung" class="form-control" value="{{ old('visitor_name') }}">
-                    </div>
                     <div id="institution-field" class="mb-3" @if(old('visitor_type') !== 'group') hidden @endif>
                         <label for="institution_name" class="form-label">Nama instansi / rombongan</label>
                         <input id="institution_name" type="text" name="institution_name" maxlength="255" placeholder="Contoh: SMP Negeri 1" class="form-control" value="{{ old('institution_name') }}">
                         <div class="form-text">Satu instansi hanya dapat mendaftar satu sesi per hari.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="visitor_count" class="form-label">Jumlah pengunjung</label>
+                        <input id="visitor_count" type="number" name="visitor_count" min="1" step="1" required class="form-control" value="{{ old('visitor_count', 1) }}">
                     </div>
                 </section>
 
@@ -108,21 +96,13 @@
                         <span>Pilih film dokumenter</span>
                     </h2>
                     <div class="selection-options">
-                        <label class="choice-card">
-                            <input type="radio" name="movie_title" value="Eksplorasi Gunung Merapi" required @checked(old('movie_title', 'Eksplorasi Gunung Merapi') === 'Eksplorasi Gunung Merapi')>
-                            <span class="choice-title">Eksplorasi Gunung Merapi</span>
-                            <span class="choice-meta">Film dokumenter</span>
-                        </label>
-                        <label class="choice-card">
-                            <input type="radio" name="movie_title" value="Jejak Sejarah Nusantara" required @checked(old('movie_title') === 'Jejak Sejarah Nusantara')>
-                            <span class="choice-title">Jejak Sejarah Nusantara</span>
-                            <span class="choice-meta">Film dokumenter</span>
-                        </label>
-                        <label class="choice-card">
-                            <input type="radio" name="movie_title" value="Peradaban Kuno &amp; Budaya" required @checked(old('movie_title') === 'Peradaban Kuno & Budaya')>
-                            <span class="choice-title">Peradaban Kuno &amp; Budaya</span>
-                            <span class="choice-meta">Film dokumenter</span>
-                        </label>
+                        @foreach($filmTitles as $filmTitle)
+                            <label class="choice-card">
+                                <input type="radio" name="movie_title" value="{{ $filmTitle->title }}" required @checked(old('movie_title', $loop->first ? $filmTitle->title : '') === $filmTitle->title)>
+                                <span class="choice-title">{{ $filmTitle->title }}</span>
+                                <span class="choice-meta">Film dokumenter</span>
+                            </label>
+                        @endforeach
                     </div>
                 </section>
 
@@ -133,22 +113,25 @@
                         <span class="kiosk-step-number" aria-hidden="true">3</span>
                         <span>Pilih sesi pemutaran</span>
                     </h2>
-                    <div class="selection-options session-options">
-                        <label class="choice-card session-card">
-                            <input type="radio" name="session_time" value="10:00 WIB" required @checked(old('session_time', '10:00 WIB') === '10:00 WIB')>
-                            <span class="choice-title">10:00 WIB</span>
-                            <span class="choice-meta">Setiap hari</span>
-                        </label>
-                        <label class="choice-card session-card">
-                            <input type="radio" name="session_time" value="13:00 WIB" required @checked(old('session_time') === '13:00 WIB')>
-                            <span class="choice-title">13:00 WIB</span>
-                            <span class="choice-meta">Setiap hari</span>
-                        </label>
-                        <label class="choice-card session-card">
-                            <input type="radio" name="session_time" value="15:30 WIB" required @checked(old('session_time') === '15:30 WIB')>
-                            <span class="choice-title">15:30 WIB</span>
-                            <span class="choice-meta">Setiap hari</span>
-                        </label>
+                    <div class="row g-2 mb-3">
+                        <div class="col-sm-6">
+                            <label for="session_hour" class="form-label">Jam</label>
+                            <select id="session_hour" name="session_hour" required class="form-select">
+                                <option value="">--</option>
+                                @foreach($sessionHours as $sessionHour)
+                                    <option value="{{ $sessionHour }}" @selected(old('session_hour') === $sessionHour)>{{ $sessionHour }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="session_minute" class="form-label">Menit</label>
+                            <select id="session_minute" name="session_minute" required class="form-select">
+                                <option value="">--</option>
+                                @foreach($sessionMinutes as $sessionMinute)
+                                    <option value="{{ $sessionMinute }}" @selected(old('session_minute') === $sessionMinute)>{{ $sessionMinute }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
                 </section>
 
@@ -164,22 +147,17 @@
     </main>
 
     <script>
-        const categoryOptions = document.querySelectorAll('input[name="visitor_type"]');
+        const categorySelect = document.getElementById('visitor_type');
         const institutionField = document.getElementById('institution-field');
         const institutionInput = document.getElementById('institution_name');
-        const visitorNameLabel = document.getElementById('visitor-name-label');
-        const visitorNameInput = document.getElementById('visitor_name');
 
         const updateCategoryFields = () => {
-            const selectedCategory = document.querySelector('input[name="visitor_type"]:checked');
-            const isGroup = selectedCategory?.value === 'group';
+            const isGroup = categorySelect.value === 'group';
             institutionField.hidden = !isGroup;
             institutionInput.required = isGroup;
-            visitorNameLabel.textContent = isGroup ? 'Nama perwakilan' : 'Nama pengunjung';
-            visitorNameInput.placeholder = isGroup ? 'Masukkan nama perwakilan' : 'Masukkan nama pengunjung';
         };
 
-        categoryOptions.forEach((option) => option.addEventListener('change', updateCategoryFields));
+        categorySelect.addEventListener('change', updateCategoryFields);
         updateCategoryFields();
     </script>
 </body>

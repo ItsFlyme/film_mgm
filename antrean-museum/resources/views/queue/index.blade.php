@@ -15,16 +15,16 @@
 
 <body class="monitor-page">
     <header class="site-header">
-        <a href="{{ route('queue.index') }}" class="brand" aria-label="Teater Film Dokumenter Museum Gunungapi Merapi">
-            <span class="brand-mark" aria-hidden="true">
+        <div class="brand">
+            <button type="button" class="brand-mark theme-logo-toggle" aria-label="Aktifkan mode gelap" aria-pressed="false" title="Ganti tema">
                 <img class="brand-logo brand-logo-light" src="{{ asset('images/mgm-logo-light.png') }}" alt="">
                 <img class="brand-logo brand-logo-dark" src="{{ asset('images/mgm-logo-dark.png') }}" alt="">
-            </span>
-            <span class="brand-copy">
-                <strong>TEATER FILM DOKUMENTER</strong>
+            </button>
+            <a class="brand-copy" href="{{ route('queue.index') }}" aria-label="Daftar Antrean Film Dokumenter Museum Gunungapi Merapi">
+                <strong>Daftar Antrean Film Dokumenter</strong>
                 <span>Museum Gunungapi Merapi</span>
-            </span>
-        </a>
+            </a>
+        </div>
 
         <div class="header-center">
             @include('queue.partials.theme-toggle')
@@ -36,48 +36,53 @@
         </div>
     </header>
 
-    <div class="monitor-intro">
-        <h1 class="page-title monitor-overview-title">Informasi Antrean &amp; Agenda Teater</h1>
-    </div>
-
     <main class="monitor-main">
-        <section class="monitor-left" aria-label="Informasi antrean">
-            <article class="panel called-panel">
-                <p class="eyebrow accent-text mb-0">Sedang dipanggil</p>
-                <div id="current-queue" class="called-queue-number">{{ $currentQueue->queue_number ?? '---' }}</div>
-                <h2 id="current-name" class="called-name">
-                    {{ $currentQueue->institution_name ?? $currentQueue->visitor_name ?? 'Menunggu Panggilan...' }}
-                </h2>
-                <p class="called-hint">Silakan menuju pintu masuk teater.</p>
-                <div class="called-film-row">
-                    <div>
-                        <span class="eyebrow">Film dokumenter</span>
-                        <p id="movie-title" class="called-film-title">{{ $currentQueue->movie_title ?? 'Belum ada sesi aktif' }}</p>
-                    </div>
-                    <span id="session-time" class="called-session">{{ $currentQueue->session_time ?? '—' }}</span>
-                </div>
-            </article>
-
-            <section class="panel waiting-panel">
-                <div class="panel-heading mb-2">
-                    <h2 class="panel-title">Antrean menunggu</h2>
-                    <span class="waiting-count"><span id="waiting-count">{{ $waitingQueues->count() }}</span> dalam antrean</span>
-                </div>
-                <div id="waiting-list" class="monitor-waiting-list" aria-live="polite">
-                    @forelse($waitingQueues as $queue)
-                    <div class="monitor-queue-row">
-                        <span class="monitor-queue-number">{{ $queue->queue_number }}</span>
-                        <span class="monitor-queue-info">
-                            <span class="monitor-queue-name d-block">{{ $queue->institution_name ?? $queue->visitor_name }}</span>
-                            <span class="monitor-queue-film d-block">{{ $queue->movie_title }}</span>
-                        </span>
-                        <span class="monitor-queue-session">{{ $queue->session_time }}</span>
-                    </div>
-                    @empty
-                    <p class="text-body-secondary text-center py-3 mb-0">Belum ada antrean menunggu.</p>
-                    @endforelse
-                </div>
-            </section>
+        <section class="panel monitor-queue-panel" aria-label="Daftar antrean">
+            <div class="panel-heading">
+                <h2 class="panel-title">Daftar antrean</h2>
+                <span class="waiting-count"><span id="waiting-count">{{ $waitingQueues->count() }}</span> menunggu</span>
+            </div>
+            <div class="table-responsive monitor-table-responsive">
+                <table class="table monitor-queue-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Instansi/Umum</th>
+                            <th>Jumlah</th>
+                            <th>Film dokumenter</th>
+                            <th>Jam pemutaran</th>
+                        </tr>
+                    </thead>
+                    <tbody id="monitor-queue-table" aria-live="polite">
+                        @if($currentQueue)
+                        <tr class="monitor-queue-table-row is-called">
+                            <td><span class="status-pill is-called">Dipanggil</span></td>
+                            <td>{{ $currentQueue->institution_name ?: 'Umum' }}</td>
+                            <td>{{ $currentQueue->visitor_count }}</td>
+                            <td>{{ $currentQueue->movie_title }}</td>
+                            <td>{{ $currentQueue->session_time }}</td>
+                        </tr>
+                        @endif
+                        @forelse($waitingQueues as $queue)
+                        <tr class="monitor-queue-table-row is-waiting">
+                            <td><span class="status-pill is-waiting">Menunggu</span></td>
+                            <td>{{ $queue->institution_name ?: 'Umum' }}</td>
+                            <td>{{ $queue->visitor_count }}</td>
+                            <td>{{ $queue->movie_title }}</td>
+                            <td>{{ $queue->session_time }}</td>
+                        </tr>
+                        @empty
+                            @unless($currentQueue)
+                            <tr><td colspan="5" class="text-center text-body-secondary py-4">Belum ada antrean.</td></tr>
+                            @endunless
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="monitor-queue-legend" aria-label="Keterangan status antrean">
+                <span><span class="status-pill is-called">Dipanggil</span> Silakan menuju pintu masuk teater.</span>
+                <span><span class="status-pill is-waiting">Menunggu</span> Menunggu giliran dipanggil.</span>
+            </div>
         </section>
 
         <section class="panel ads-panel" aria-label="Informasi dan promosi teater">
@@ -100,20 +105,6 @@
                 <span>Belum ada iklan aktif. Tambahkan gambar melalui dashboard petugas.</span>
             </div>
 
-            <div class="daily-sessions" aria-label="Jadwal sesi pemutaran">
-                <div class="daily-session">
-                    <time>10:00</time>
-                    <span>WIB · Setiap hari</span>
-                </div>
-                <div class="daily-session is-featured">
-                    <time>13:00</time>
-                    <span>WIB · Setiap hari</span>
-                </div>
-                <div class="daily-session">
-                    <time>15:30</time>
-                    <span>WIB · Setiap hari</span>
-                </div>
-            </div>
         </section>
     </main>
 
@@ -145,7 +136,7 @@
     <script>
         const clock = document.getElementById('live-clock');
         const date = document.getElementById('live-date');
-        const waitingList = document.getElementById('waiting-list');
+        const queueTable = document.getElementById('monitor-queue-table');
         const adsCarousel = document.getElementById('museum-ads');
         const adsInner = document.getElementById('ads-inner');
         const adsIndicators = document.getElementById('ads-indicators');
@@ -164,7 +155,6 @@
             second: '2-digit',
             hour12: false
         });
-
         const updateClock = () => {
             const now = new Date();
             date.textContent = dateFormatter.format(now);
@@ -179,58 +169,62 @@
             return element;
         };
 
-        let lastWaitingSignature = null;
+        let lastQueueSignature = null;
         let lastAdsSignature = null;
-        const renderWaitingList = (queues) => {
+
+        const renderQueueTable = (currentQueue, waitingQueues) => {
+            const queues = currentQueue ? [currentQueue, ...waitingQueues] : waitingQueues;
             const signature = JSON.stringify(queues.map((queue) => [
                 queue.id,
-                queue.queue_number,
-                queue.visitor_name,
                 queue.institution_name,
+                queue.visitor_count,
                 queue.movie_title,
-                queue.session_time
+                queue.session_time,
+                queue.status,
             ]));
 
-            if (signature === lastWaitingSignature) return;
-            lastWaitingSignature = signature;
-            waitingList.replaceChildren();
-            document.getElementById('waiting-count').textContent = queues.length;
+            if (signature === lastQueueSignature) return;
+            lastQueueSignature = signature;
+            queueTable.replaceChildren();
+            document.getElementById('waiting-count').textContent = waitingQueues.length;
 
             if (queues.length === 0) {
-                appendText(waitingList, 'p', 'text-body-secondary text-center py-3 mb-0', 'Belum ada antrean menunggu.');
+                const row = document.createElement('tr');
+                const cell = appendText(row, 'td', 'text-center text-body-secondary py-4', 'Belum ada antrean.');
+                cell.colSpan = 5;
+                queueTable.append(row);
                 return;
             }
 
             queues.forEach((queue) => {
-                const row = document.createElement('div');
-                row.className = 'monitor-queue-row';
-                appendText(row, 'span', 'monitor-queue-number', queue.queue_number);
+                const row = document.createElement('tr');
+                const isCalled = queue.status === 'called';
+                row.className = `monitor-queue-table-row ${isCalled ? 'is-called' : 'is-waiting'}`;
 
-                const detail = document.createElement('div');
-                detail.className = 'monitor-queue-info';
-                appendText(detail, 'span', 'monitor-queue-name', queue.institution_name || queue.visitor_name);
-                appendText(detail, 'span', 'monitor-queue-film', queue.movie_title);
-                row.append(detail);
+                const statusCell = document.createElement('td');
+                const status = document.createElement('span');
+                status.className = `status-pill ${isCalled ? 'is-called' : 'is-waiting'}`;
+                status.textContent = isCalled ? 'Dipanggil' : 'Menunggu';
+                statusCell.append(status);
+                row.append(statusCell);
 
-                appendText(row, 'span', 'monitor-queue-session', queue.session_time);
-                waitingList.append(row);
+                appendText(row, 'td', '', queue.institution_name || 'Umum');
+                appendText(row, 'td', '', queue.visitor_count);
+                appendText(row, 'td', '', queue.movie_title);
+                appendText(row, 'td', '', queue.session_time);
+                queueTable.append(row);
             });
         };
 
         const updateMonitorData = async () => {
             const response = await fetch("{{ route('queue.data') }}", {
+                cache: 'no-store',
                 headers: { 'Accept': 'application/json' }
             });
             if (!response.ok) throw new Error('Gagal mengambil data antrean.');
 
             const data = await response.json();
-            const currentQueue = data.currentQueue;
-            document.getElementById('current-name').textContent =
-                currentQueue?.institution_name || currentQueue?.visitor_name || 'Menunggu Panggilan...';
-            document.getElementById('current-queue').textContent = currentQueue?.queue_number ?? '---';
-            document.getElementById('movie-title').textContent = currentQueue?.movie_title ?? 'Belum ada sesi aktif';
-            document.getElementById('session-time').textContent = currentQueue?.session_time ?? '—';
-            renderWaitingList(data.waitingQueues);
+            renderQueueTable(data.currentQueue, data.waitingQueues);
         };
 
         const renderAds = (ads) => {
@@ -308,7 +302,7 @@
         updateMonitorData().catch((error) => console.error(error));
         updateAds().catch((error) => console.error(error));
         setInterval(updateClock, 1000);
-        setInterval(() => updateMonitorData().catch((error) => console.error(error)), 5000);
+        setInterval(() => updateMonitorData().catch((error) => console.error(error)), 2000);
         setInterval(() => updateAds().catch((error) => console.error(error)), 15000);
     </script>
 </body>
