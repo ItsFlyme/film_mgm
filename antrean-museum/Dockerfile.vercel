@@ -13,7 +13,7 @@ FROM composer:2 AS vendor
 WORKDIR /app
 
 COPY . .
-RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 
 FROM php:8.3-apache-bookworm
 
@@ -25,13 +25,6 @@ RUN apt-get update \
 
 WORKDIR /var/www/html
 
-COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
-COPY docker/container-entrypoint.sh /usr/local/bin/container-entrypoint
-COPY . .
-COPY --from=vendor /app/vendor ./vendor
-COPY --from=vendor /app/bootstrap/cache ./bootstrap/cache
-COPY --from=assets /app/public/build ./public/build
-
 ENV LARAVEL_STORAGE_PATH=/tmp/storage
 ENV VIEW_COMPILED_PATH=/tmp/storage/framework/views
 ENV LOG_CHANNEL=stderr
@@ -41,7 +34,15 @@ ENV SESSION_DRIVER=database
 ENV MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt
 ENV MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=true
 
-RUN chmod +x /usr/local/bin/container-entrypoint \
+COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
+COPY docker/container-entrypoint.sh /usr/local/bin/container-entrypoint
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=assets /app/public/build ./public/build
+
+RUN rm -f /var/www/html/bootstrap/cache/*.php \
+    && php artisan package:discover --ansi \
+    && chmod +x /usr/local/bin/container-entrypoint \
     && chown -R www-data:www-data /var/www/html/bootstrap/cache
 
 EXPOSE 80
