@@ -109,7 +109,7 @@
                 <div class="admin-section-head">
                     <div>
                         <h2 class="panel-title">Kelola carousel promosi</h2>
-                        <p>Gunakan gambar lanskap rasio 16:9 (disarankan 1920 x 1080 px) agar tampil pas di carousel. Rasio lain tetap utuh, tetapi bisa menyisakan ruang kosong. Format JPG, PNG, atau WebP; ukuran maksimal 2 MB.</p>
+                        <p>Untuk layar TV 16:9, gunakan gambar lanskap 1920 × 1080 px (atau 1280 × 720 px). Gambar akan ditampilkan utuh tanpa dipotong dan dapat memiliki ruang kosong bila rasio gambar berbeda. Format JPG, PNG, atau WebP; ukuran maksimal 2 MB.</p>
                     </div>
                 </div>
 
