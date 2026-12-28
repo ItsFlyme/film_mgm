@@ -60,4 +60,18 @@ class MovieTitleController extends Controller
         return redirect()->route('queue.film-titles.index')
             ->with('success', 'Status judul film berhasil diperbarui.');
     }
+
+    public function destroy(MovieTitle $movieTitle): RedirectResponse
+    {
+        if ($movieTitle->is_active && MovieTitle::query()->where('is_active', true)->count() <= 1) {
+            return back()->withErrors([
+                'film_title' => 'Judul aktif terakhir tidak dapat dihapus. Tambahkan atau aktifkan judul lain terlebih dahulu.',
+            ]);
+        }
+
+        $movieTitle->delete();
+
+        return redirect()->route('queue.film-titles.index')
+            ->with('success', 'Judul film berhasil dihapus.');
+    }
 }

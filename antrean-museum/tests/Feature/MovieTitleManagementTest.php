@@ -93,4 +93,37 @@ class MovieTitleManagementTest extends TestCase
             'is_active' => true,
         ]);
     }
+
+    public function test_admin_can_delete_one_film_title(): void
+    {
+        $filmTitle = MovieTitle::create([
+            'title' => 'Film yang Akan Dihapus',
+            'is_active' => false,
+        ]);
+
+        $this->delete(route('queue.film-titles.destroy', $filmTitle))
+            ->assertRedirect(route('queue.film-titles.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('movie_titles', ['id' => $filmTitle->id]);
+    }
+
+    public function test_admin_cannot_delete_the_last_active_film_title(): void
+    {
+        $filmTitles = MovieTitle::query()->orderBy('id')->get();
+        foreach ($filmTitles->take(2) as $filmTitle) {
+            $this->patch(route('queue.film-titles.toggle', $filmTitle));
+        }
+
+        $lastActiveTitle = MovieTitle::where('is_active', true)->firstOrFail();
+
+        $this->from(route('queue.film-titles.index'))
+            ->delete(route('queue.film-titles.destroy', $lastActiveTitle))
+            ->assertRedirect(route('queue.film-titles.index'))
+            ->assertSessionHasErrors('film_title');
+
+        $this->assertDatabaseHas('movie_titles', [
+            'id' => $lastActiveTitle->id,
+        ]);
+    }
 }

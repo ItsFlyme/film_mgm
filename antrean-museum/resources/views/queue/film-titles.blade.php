@@ -151,6 +151,11 @@
                                 {{ $filmTitle->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                             </button>
                         </form>
+                        <form action="{{ route('queue.film-titles.destroy', $filmTitle) }}" method="POST" onsubmit="return confirm('Hapus judul film ini? Judul pada antrean lama tetap tersimpan.')">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-outline-danger text-nowrap">Hapus</button>
+                        </form>
                     </article>
                 @empty
                     <p class="text-body-secondary mb-0">Belum ada judul film.</p>
