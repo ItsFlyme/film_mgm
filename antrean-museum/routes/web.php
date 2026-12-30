@@ -2,8 +2,8 @@
 
 use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\MovieTitleController;
+use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\StaffAccountController;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/antrean/admin/film-titles', [MovieTitleController::class, 'store'])->name('queue.film-titles.store');
     Route::patch('/antrean/admin/film-titles/{movieTitle}', [MovieTitleController::class, 'update'])->name('queue.film-titles.update');
     Route::patch('/antrean/admin/film-titles/{movieTitle}/toggle', [MovieTitleController::class, 'toggle'])->name('queue.film-titles.toggle');
+    Route::delete('/antrean/admin/film-titles/{movieTitle}', [MovieTitleController::class, 'destroy'])->name('queue.film-titles.destroy');
     Route::get('/antrean/admin/ads', [QueueController::class, 'manageAds'])->name('queue.ads.manage');
     Route::get('/antrean/admin/account-settings', [AccountSettingsController::class, 'edit'])->name('queue.account-settings.edit');
     Route::patch('/antrean/admin/account-settings/profile', [AccountSettingsController::class, 'updateProfile'])->name('queue.account-settings.profile');

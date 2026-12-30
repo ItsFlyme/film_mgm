@@ -109,7 +109,7 @@
                 <div class="admin-section-head">
                     <div>
                         <h2 class="panel-title">Kelola carousel promosi</h2>
-                        <p>Gambar akan otomatis disesuaikan dan diposisikan di tengah tanpa terpotong. Gambar potret akan memenuhi tinggi bingkai, sedangkan gambar lanskap akan dipusatkan. Gunakan rasio 16:9 (disarankan 1920 x 1080 px) untuk hasil optimal. Format JPG, PNG, atau WebP; ukuran maksimal 2 MB.</p>
+                        <p>Gambar akan otomatis disesuaikan dan diposisikan di tengah tanpa terpotong. Gambar potret akan memenuhi tinggi bingkai, sedangkan gambar lanskap akan dipusatkan. Untuk layar TV 16:9, gunakan gambar lanskap 1920 x 1080 px (atau 1280 x 720 px). Rasio lain tetap utuh dan dapat menyisakan ruang kosong. Format JPG, PNG, atau WebP; ukuran maksimal 2 MB.</p>
                     </div>
                 </div>
 
